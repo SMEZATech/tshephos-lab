@@ -3468,6 +3468,7 @@
         let best = null, bestCount = Infinity;
         looks.forEach(l => {
             if (l.id === domKey) return;            // never suggest the look they're overusing
+            if (l.id.indexOf('standard:') === 0 && themeRetired(l.id.split(':')[1])) return;   // nor one that is resting
             const c = recentLooks.filter(x => x === l.id).length;
             if (c < bestCount) { bestCount = c; best = l; }
         });

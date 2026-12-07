@@ -262,6 +262,39 @@ const expect = (name, cond, detail) => { if (cond) { pass++; console.log('  ok  
     }
   }
 
+  console.log('Retired Creative looks (browser):');
+  {
+    // The monthly refresh retires the older looks IN CODE (volt-auth.js RETIRED_BY_DEFAULT), so it ships with the
+    // release. With no saved settings at all (a brand-new org) only Navy, Spotlight and Arch are offered; the owner
+    // switching a resting look on in Admin beats the list; nothing is deleted (the buttons are just hidden).
+    const visible = () => [...document.querySelectorAll('.theme-btn')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.id.replace('theme-', '')).sort();
+    const present = () => [...document.querySelectorAll('.theme-btn')].map(b => b.id.replace('theme-', '')).sort();
+    const settingsRow = (themes) => (r) => {
+      const u = r.request().url();
+      if (u.indexOf('type=orgsettings') >= 0) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ projects: [{ id: 'os1', type: 'orgsettings' }] }) });
+      if (u.indexOf('/api/projects?id=os1') >= 0) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ project: { id: 'os1', type: 'orgsettings', data: { themes } } }) });
+      return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    };
+    const run = async (handler) => {
+      const { ctx, page, errors } = await open('thabo@smesouthafrica.co.za', handler);
+      await page.goto(base + '/studio.html', { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#theme-navy', { state: 'attached', timeout: 25000 });
+      const w = await page.$('#va-welcome-go'); if (w) await w.click();
+      await page.waitForTimeout(2500);
+      const out = { visible: await page.evaluate(visible), present: await page.evaluate(present), notice: await page.evaluate(() => (document.getElementById('va-retire') || {}).textContent || '') };
+      await ctx.close(); return Object.assign(out, { errors });
+    };
+    let o = await run(json(200, {}));
+    expect('with no saved settings only Navy, Spotlight and Arch are offered', o.visible.join() === 'arch,navy,spotlight', o.visible);
+    expect('…the resting looks are hidden, not removed (all eight buttons still exist)', o.present.length === 8, o.present);
+    expect('…and the team is told once, in one notice', /New month, new looks/.test(o.notice) && /Classic/.test(o.notice) && /Arch/.test(o.notice), o.notice);
+    expect('no page errors', o.errors.length === 0, o.errors);
+    o = await run(settingsRow({ classic: true, editorial: false }));
+    expect('an owner switching a resting look on in Admin brings it back; a look they retired stays retired', o.visible.indexOf('classic') >= 0 && o.visible.indexOf('editorial') < 0 && o.visible.indexOf('modern') < 0 && o.visible.indexOf('navy') >= 0, o.visible);
+    o = await run(settingsRow({ navy: false }));
+    expect('an owner can still retire a live look too', o.visible.indexOf('navy') < 0 && o.visible.indexOf('spotlight') >= 0 && o.visible.indexOf('arch') >= 0, o.visible);
+  }
+
   console.log('SmartClip page (browser):');
   {
     const { ctx, page, errors } = await open('a@smesouthafrica.co.za', json(200, {}));

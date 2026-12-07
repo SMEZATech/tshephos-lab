@@ -213,7 +213,10 @@ let settingsId = null;
 
 function isOn(group, key){
   const v = settings[group] && settings[group][key];
-  return v !== false;
+  if (v === false) return false;
+  if (v === true) return true;      // switched on here: beats the monthly list below
+  // designs retired in code for the monthly refresh (volt-auth.js RETIRED_BY_DEFAULT) show as Retired until switched on
+  return !(window.voltRetiredDefaults && window.voltRetiredDefaults[group] && window.voltRetiredDefaults[group][key]);
 }
 function setOn(group, key, on){ settings[group] = settings[group] || {}; settings[group][key] = !!on; }
 
@@ -615,7 +618,9 @@ function boot(){
   }
   $('#root').style.display = 'block';
   $('#saveBtn').addEventListener('click', save);
-  $('#resetBtn').addEventListener('click', ()=>{ settings = { modules:{}, themes:{}, premium:{} }; render(); setStatus('All modules and designs back on — hit Save.', 'busy'); });
+  $('#resetBtn').addEventListener('click', ()=>{ settings = { modules:{}, themes:{}, premium:{} };
+    Object.keys((window.voltRetiredDefaults || {}).themes || {}).forEach(k => { settings.themes[k] = true; });   // "all back on" includes the resting looks
+    render(); setStatus('All modules and designs back on — hit Save.', 'busy'); });
   load();
   loadConnections();
   loadMcp();

@@ -1601,9 +1601,18 @@
     try { var c = JSON.parse(localStorage.getItem(OS_LS) || "null"); return (c && c.v) || {}; } catch (e) { return {}; }
   }
   window.voltOrgSettings = orgSettings;
+  // THE MONTHLY REFRESH: when a new design ships, the older ones are RETIRED (hidden from the pickers,
+  // never deleted; every export already made is untouched) and listed here, in code, so it ships with the
+  // release instead of waiting for someone to click through Admin. Bring one back after a couple of months by
+  // deleting it from this list, or any time from Admin, Studio designs (an explicit "live" there wins over
+  // this list). 2026-12: Arch joined Navy and Spotlight; the other five Creative looks rest.
+  var RETIRED_BY_DEFAULT = { themes: { classic: 1, cinematic: 1, modern: 1, editorial: 1, bold: 1 } };
+  window.voltRetiredDefaults = RETIRED_BY_DEFAULT;
   function retired(group, key) {
-    var s = orgSettings();
-    return !!(s && s[group] && s[group][key] === false);
+    var s = orgSettings(), v = s && s[group] && s[group][key];
+    if (v === false) return true;      // the owner retired it in Admin
+    if (v === true) return false;      // the owner re-enabled it in Admin: beats the list below
+    return !!(RETIRED_BY_DEFAULT[group] && RETIRED_BY_DEFAULT[group][key]);
   }
   window.voltRetired = retired;
   function hideModule(k) {
@@ -1673,10 +1682,26 @@
   }
   window.addEventListener("volt:ready", refreshAccess);
 
+  // Studio theme buttons (#theme-classic…): hide every retired look (the owner's Admin choice OR the monthly
+  // list above) and tell the team once. Runs ahead of the "no settings row" early return below, so a brand-new
+  // org gets the monthly list too.
+  function applyThemeRetirements(s) {
+    var keys = {};
+    Object.keys(RETIRED_BY_DEFAULT.themes).forEach(function (k) { keys[k] = 1; });
+    Object.keys((s && s.themes) || {}).forEach(function (k) { keys[k] = 1; });
+    Object.keys(RETIRE_LABEL).forEach(function (k) { keys[k] = 1; });   // every known look, so the notice can name the ones still live
+    var eff = {};
+    Object.keys(keys).forEach(function (k) {
+      var gone = retired("themes", k); eff[k] = !gone;
+      var el = document.getElementById("theme-" + k); if (el) el.style.display = gone ? "none" : "";
+    });
+    announceRetired({ themes: eff });
+  }
   function applyOrgSettings() {
     applyAccess();
     var s = orgSettings();
     applyBrandModules(s);
+    applyThemeRetirements(s);
     if (!s || (!s.modules && !s.themes && !s.premium)) { pruneRailGroups(); return; }
     // nav tabs + rail entries for retired modules. Used to only hide an <a> carrying one of three
     // class names (tab / nav-tab / r-t) — leftover from the old per-page topbar this app no longer
@@ -1689,14 +1714,10 @@
       hideModule(k);
     });
     pruneRailGroups();
-    // Studio theme buttons (#theme-classic…) and premium content types (#ct-funding…)
-    Object.keys(s.themes || {}).forEach(function (k) {
-      if (s.themes[k] === false) { var el = document.getElementById("theme-" + k); if (el) el.style.display = "none"; }
-    });
+    // premium content types (#ct-funding…); the Studio theme buttons are handled by applyThemeRetirements
     Object.keys(s.premium || {}).forEach(function (k) {
       if (s.premium[k] === false) { var el = document.getElementById("ct-" + k); if (el) el.style.display = "none"; }
     });
-    announceRetired(s);
     try { document.dispatchEvent(new CustomEvent("volt:orgsettings", { detail: s })); } catch (e) {}
   }
   // Tell the team WHY something vanished — once per retired design, not on every load. Without
@@ -1719,6 +1740,10 @@
     var fresh = Object.keys(s.themes).filter(function (k) { return s.themes[k] === false && !seen[k]; });
     if (!fresh.length) return;
     var k = fresh[0], meta = RETIRE_LABEL[k] || { n: k, why: "that design", to: "another design" };
+    // several at once (the monthly refresh) get ONE notice, not five
+    var many = fresh.length > 1, andList = function (a) { return a.join(", ").replace(/, ([^,]*)$/, " and $1"); };
+    var names = fresh.map(function (x) { return (RETIRE_LABEL[x] || { n: x }).n; });
+    var live = Object.keys(s.themes).filter(function (x) { return s.themes[x] !== false; }).map(function (x) { return (RETIRE_LABEL[x] || { n: x }).n; });
     fresh.forEach(function (x) { seen[x] = Date.now(); });
     try { localStorage.setItem(RETIRE_SEEN, JSON.stringify(seen)); } catch (e) {}
     // A 2.6s toast is too easy to miss for something that changes what the team can use —
@@ -1732,10 +1757,13 @@
         "border-radius:14px;padding:16px 18px;box-shadow:0 18px 44px rgba(0,0,0,.55);" +
         "font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#ECEEF3;font-size:13.5px;line-height:1.55;";
       n.innerHTML =
-        '<div style="font-weight:800;margin-bottom:6px;">🎨 ' + meta.n + ' has been retired</div>' +
-        '<div style="color:#888F9D;">' + meta.why.charAt(0).toUpperCase() + meta.why.slice(1) +
-        ' has been used a lot lately — time to switch things up. Studio now opens on <b style="color:#B6FF3D;">' +
-        meta.to + '</b>.</div>' +
+        '<div style="font-weight:800;margin-bottom:6px;">🎨 ' + (many ? 'New month, new looks' : meta.n + ' has been retired') + '</div>' +
+        (many
+          ? '<div style="color:#888F9D;">' + andList(names) + ' are resting for a few months so the feed looks fresh' +
+            (live.length ? ': Studio now offers <b style="color:#B6FF3D;">' + andList(live) + '</b>' : '') + '.</div>'
+          : '<div style="color:#888F9D;">' + meta.why.charAt(0).toUpperCase() + meta.why.slice(1) +
+            ' has been used a lot lately — time to switch things up. Studio now opens on <b style="color:#B6FF3D;">' +
+            meta.to + '</b>.</div>') +
         '<div style="color:#5B616D;font-size:12px;margin-top:8px;">Nothing you\'ve already made has changed.</div>' +
         '<button style="margin-top:12px;background:#B6FF3D;color:#0A0B0F;border:none;border-radius:9px;' +
         'padding:8px 15px;font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit;">Got it</button>';
