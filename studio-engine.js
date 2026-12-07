@@ -842,6 +842,129 @@ const Layouts = {
         }
     },
 
+    // ----- STANDARD: ARCH (centred, shaped) -----
+    // Exists because every other Creative look is left-aligned with a rectangular photo, so even
+    // with seven themes the grid reads as one family of straight lines. This one is the odd shape out:
+    // everything sits on the centre axis, and the photo is an arch window (semicircle top, flat base)
+    // with a thin arch outline standing off it like a doorway. The tag straddles the base of the arch
+    // and the headline is centred underneath. Ground is a cool tint of the brand's own navy, so the
+    // feed also gets a colour that is neither warm paper (Spotlight) nor pink-white (Editorial) nor
+    // a dark navy (the rest). Landscape gives up the symmetry (it is wider than it is tall): text
+    // column left, the arch rising on the right and bleeding off the bottom edge.
+    // No photo uploaded falls back to a solid navy arch rather than a hole.
+    arch(r, s, assets) {
+        const W = r.w, H = r.h, ctx = r.ctx;
+        const isLand = s.format === 'landscape';
+        // Never assume the brand's colours are dark/saturated: everything that has to be read comes from
+        // real luminance (see pIsLight), so a light secondary (Serv) or a yellow primary still works.
+        const ink = pIsLight(BRAND.navy) ? '#14171f' : BRAND.navy;
+        const onRed = pIsLight(BRAND.red) ? ink : '#ffffff';
+        const accent = pIsLight(BRAND.red) ? ink : BRAND.red;      // the outline and small rules
+        const ground = shadeHex(BRAND.navy, 0.9);
+        r.fillBg(ground);
+        const base = Math.min(W, 1080);
+        const pad = Math.round(W * (isLand ? 0.05 : 0.075));
+        const top = pad + (s.format === 'story' ? 110 : 0);   // clear of Instagram's story chrome
+        const tagSize = Math.round(base * 0.0175);
+        const tagFont = { family: 'Roboto', weight: '700', size: tagSize };
+        const tagText = String(s.tag || '').toUpperCase();
+        const tagW = r.textWidth(tagText, tagFont) + 44;
+        const tagH = tagSize + 24;
+        const footerH = s.showFooter ? 64 : 0;
+        const urlSize = Math.round(base * 0.0175), ctaSize = Math.round(base * 0.02);
+        const bottomY = H - pad - pSafeB();
+        const GAP = 22;                                        // how far the outline stands off the photo
+        // Capped by the widest WORD so a tall canvas can't chop a long word mid-letter (see Spotlight).
+        const wordCap = (text, w, ceil) => {
+            let widest = 1;
+            String(text).split(/\s+/).forEach(wd => { widest = Math.max(widest, r.textWidth(wd, { family: 'Oswald', weight: '700', size: 100 })); });
+            return Math.max(24, Math.min(ceil, Math.floor(100 * w * 0.95 / widest)));   // fitFontSize wraps at 97% of the box
+        };
+        const archPath = (x, y, w, h) => {
+            ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x, y + w / 2);
+            ctx.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0);
+            ctx.lineTo(x + w, y + h); ctx.closePath();
+        };
+        const niche = (x, y, w, h) => {                       // a deeper tint of the ground, set into it like a recess (drawn first)
+            ctx.save(); archPath(x - GAP, y - GAP, w + GAP * 2, h + GAP); ctx.fillStyle = shadeHex(BRAND.navy, 0.84); ctx.fill(); ctx.restore();
+            r._tr('fill', { x: x - GAP, y: y - GAP, w: w + GAP * 2, h: h + GAP, color: shadeHex(BRAND.navy, 0.84) });
+        };
+        const photoArch = (x, y, w, h) => {
+            ctx.save(); ctx.shadowColor = 'rgba(10,30,45,0.32)'; ctx.shadowBlur = 38; ctx.shadowOffsetY = 16;
+            archPath(x, y, w, h); ctx.fillStyle = BRAND.navy; ctx.fill(); ctx.restore();
+            ctx.save(); archPath(x, y, w, h); ctx.clip();
+            if (assets.featured) r.drawCover(assets.featured, x, y, w, h, s.focalX, s.focalY, 0);
+            ctx.restore();
+            r._tr('fill', { x, y, w, h, color: BRAND.navy });
+        };
+        const ring = (x, y, w, h) => {                         // an arch outline standing GAP off the photo, open at the base
+            ctx.save(); ctx.strokeStyle = accent; ctx.lineWidth = Math.max(4, Math.round(base * 0.0045));
+            ctx.beginPath(); ctx.moveTo(x - GAP, y + h); ctx.lineTo(x - GAP, y + w / 2);
+            ctx.arc(x + w / 2, y + w / 2, w / 2 + GAP, Math.PI, 0); ctx.lineTo(x + w + GAP, y + h); ctx.stroke(); ctx.restore();
+        };
+        const urlFont = { family: 'Roboto', weight: '700', size: urlSize };
+        const ctaFont = { family: 'Oswald', weight: '700', size: ctaSize };
+
+        if (!isLand) {
+            // ---- vertical: logo, arch, tag on its base, headline, one footer line, all centred ----
+            const cx = W / 2, innerW = W - pad * 2;
+            if (assets.logo) r.drawContain(assets.logo, cx - 90, top, 180, 46, { filter: 'grayscale(1) brightness(0)', alpha: 0.85 });
+            const archTop = top + 46 + Math.round(H * 0.04) + GAP;
+            const minTitle = Math.round(H * 0.2);
+            const room = bottomY - footerH - archTop - tagH / 2 - 44 - minTitle - 14;
+            const archH = Math.max(Math.round(H * 0.24), Math.min(Math.round(H * 0.46), room));
+            const aw = Math.min(Math.round(W * 0.62), Math.round(archH * 0.82));
+            const ax = Math.round((W - aw) / 2);
+            niche(ax, archTop, aw, archH);
+            ring(ax, archTop, aw, archH);
+            photoArch(ax, archTop, aw, archH);
+            r.drawTag(tagText, tagFont, 22, 12, cx - tagW / 2, archTop + archH - tagH / 2, { radii: 4, bg: BRAND.red, fg: onRed });
+            const titleTop = archTop + archH + Math.round(tagH / 2) + 40;
+            const boxH = Math.max(80, bottomY - footerH - 24 - titleTop);
+            const ceiling = (s.format === 'portrait' ? 88 : (s.format === 'square' ? 76 : 100)) * s.userScale * 1.4;
+            const titleUp = String(s.title || '').toUpperCase();
+            const fit = r.fitFontSize(titleUp, { family: 'Oswald', weight: '700' }, innerW, boxH, 1.04, { max: wordCap(titleUp, innerW, ceiling), min: 24 });
+            r.drawLines(fit.lines, { family: 'Oswald', weight: '700', size: fit.size }, pad, titleTop + Math.max(0, (boxH - fit.totalH) / 2), innerW, { align: 'center', color: ink, lineHeight: 1.04 });
+            if (s.showFooter) {
+                // one centred line: [book] CTA   [globe] url, shrunk together if the pair is too wide
+                const ctaT = BRAND.cta.toUpperCase();
+                let k = 1;
+                const widthAt = (kk) => r.textWidth(ctaT, { family: 'Oswald', weight: '700', size: Math.round(ctaSize * kk) }) + r.textWidth(BRAND.url, { family: 'Roboto', weight: '700', size: Math.round(urlSize * kk) }) + (34 + 34 + 48) * kk;
+                while (k > 0.5 && widthAt(k) > innerW) k -= 0.05;
+                const cF = { family: 'Oswald', weight: '700', size: Math.round(ctaSize * k) }, uF = { family: 'Roboto', weight: '700', size: Math.round(urlSize * k) };
+                const cW = r.textWidth(ctaT, cF), uW = r.textWidth(BRAND.url, uF), ic = Math.round(26 * k), ig = Math.round(34 * k), gp = Math.round(48 * k);
+                const x0 = Math.round((W - (cW + ig + gp + uW + ig)) / 2), fy = bottomY - 30;
+                r.rect(cx - 24, fy - 30, 48, 4, accent);
+                r.drawIconPath(ICON.book, x0, fy - 2, ic, accent, 2.2);
+                r.drawLines([ctaT], cF, x0 + ig, fy - 2, cW + 4, { align: 'left', color: accent });
+                const ux = x0 + ig + cW + gp;
+                r.drawIconPath(ICON.globe, ux, fy - 1, ic - 2, ink, 2.5);
+                r.drawLines([BRAND.url], uF, ux + ig, fy + 1, uW + 4, { align: 'left', color: ink });
+            }
+        } else {
+            // ---- landscape: text column left, the arch rising on the right and bleeding off the bottom ----
+            const aw = Math.round(W * 0.29), ax = W - pad - GAP - aw, archTop = pad + GAP;
+            niche(ax, archTop, aw, H - archTop + 4);
+            ring(ax, archTop, aw, H - archTop + 4);
+            photoArch(ax, archTop, aw, H - archTop + 4);
+            const innerX = pad, innerW = ax - GAP - pad * 1.4 - innerX;
+            if (assets.logo) r.drawContain(assets.logo, innerX, pad - 4, 150, 40, { filter: 'grayscale(1) brightness(0)', alpha: 0.85 });
+            r.drawTag(tagText, tagFont, 22, 12, innerX, pad + 46, { radii: 4, bg: BRAND.red, fg: onRed });
+            const titleTop = pad + 46 + tagH + 22;
+            const footBlock = s.showFooter ? 84 : 0;
+            const boxH = Math.max(60, bottomY - footBlock - titleTop - 14);
+            const titleUp = String(s.title || '').toUpperCase();
+            const fit = r.fitFontSize(titleUp, { family: 'Oswald', weight: '700' }, innerW, boxH, 1.04, { max: wordCap(titleUp, innerW, 70 * s.userScale * 1.4), min: 22 });
+            r.drawLines(fit.lines, { family: 'Oswald', weight: '700', size: fit.size }, innerX, titleTop + Math.max(0, (boxH - fit.totalH) / 2), innerW, { align: 'left', color: ink, lineHeight: 1.04 });
+            if (s.showFooter) {
+                const fy = bottomY - 56;
+                r.drawIconPath(ICON.book, innerX, fy, 24, accent, 2.2);
+                r.drawLines([BRAND.cta.toUpperCase()], ctaFont, innerX + 34, fy + 1, innerW, { align: 'left', color: accent });
+                r.drawLines([BRAND.url], urlFont, innerX, fy + 34, innerW, { align: 'left', color: ink });
+            }
+        }
+    },
+
     // ----- STANDARD: BOLD (typographic statement, brand red) -----
     bold(r, s, assets) {
         const W = r.w, H = r.h;
@@ -1290,6 +1413,7 @@ function renderSlide(state, slideIdx, assets, scale, trace) {
         else if (state.theme === 'bold')      Layouts.bold(r, state, assets);
         else if (state.theme === 'navy')      Layouts.navy(r, state, assets);
         else if (state.theme === 'spotlight') Layouts.spotlight(r, state, assets);
+        else if (state.theme === 'arch')      Layouts.arch(r, state, assets);
         else                                  Layouts.classic(r, state, assets);
     } else if (state.campaign === 'carousel') {
         const slideText = state.slides[slideIdx] || '';

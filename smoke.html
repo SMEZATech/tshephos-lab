@@ -179,7 +179,7 @@
 
     // 3) Creative matrix: 5 themes x 3 formats
     const themeSigs = {};
-    for (const th of ['classic', 'navy', 'spotlight', 'cinematic', 'modern', 'editorial', 'bold']) {
+    for (const th of ['classic', 'navy', 'spotlight', 'arch', 'cinematic', 'modern', 'editorial', 'bold']) {
       for (const f of ['square', 'landscape', 'portrait']) {
         const st = { ...baseState, theme: th, format: f };
         const r = await run('standard/' + th + '/' + f,
@@ -383,7 +383,7 @@
     // Names start with "stress/" so a failure here is easy to tell from a fixture regression.
     const brandYellow = { primary: '#f5e642', secondary: '#12162a', cta: 'Get Started', url: 'yellow.co.za' };
     const HOSTILE = '\u{1F680} Telecommunications-Infrastructure-Modernisation';
-    for (const th of ['classic', 'navy', 'spotlight', 'cinematic', 'modern', 'editorial', 'bold']) {
+    for (const th of ['classic', 'navy', 'spotlight', 'arch', 'cinematic', 'modern', 'editorial', 'bold']) {
       await run('stress/creative-story/' + th,
         { type: 'render-single', state: { ...baseState, theme: th, format: 'story' }, brand, slideIdx: 0, featuredBlob, logoBlob, fontBuffers: {}, scale: S, trace: true, filename: 't.png' }, 1080 * S, 1920 * S);
       for (const f of ['square', 'story']) {

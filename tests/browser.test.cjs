@@ -253,7 +253,7 @@ const expect = (name, cond, detail) => { if (cond) { pass++; console.log('  ok  
     }
     {
       // limit lifted: the cached "studio only" answer must not outlive the owner's change
-      const { ctx, page } = await open('omega@smesouthafrica.co.za', handlerFor(false), async (pg) => { await pg.addInitScript(() => { try { localStorage.setItem('volt_access', JSON.stringify({ t: Date.now(), studioOnly: true })); } catch (e) {} }); });
+      const { ctx, page } = await open('omega@smesouthafrica.co.za', handlerFor(false), async (pg) => { await pg.addInitScript(() => { try { if (!localStorage.getItem('volt_access')) localStorage.setItem('volt_access', JSON.stringify({ t: Date.now(), studioOnly: true })); } catch (e) {} }); });
       await page.goto(base + '/studio.html', { waitUntil: 'domcontentloaded' });
       // the page reloads itself once to bring the full menu back, so wait on the stored answer, not on the rail
       let flag; for (let k = 0; k < 25 && flag !== false; k++) { try { flag = await page.evaluate(() => JSON.parse(localStorage.getItem('volt_access') || '{}').studioOnly); } catch (e) { /* mid-reload */ } if (flag !== false) await page.waitForTimeout(1000); }
