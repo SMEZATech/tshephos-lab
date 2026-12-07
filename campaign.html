@@ -266,6 +266,8 @@ async function loadAssets(){
   return _assetsReady;
 }
 function post(payload){
+  // Christmas 2026: the same seasonal trim Studio adds (volt-auth.js voltFestive), in the season's default wording.
+  if (/^render-/.test(String(payload.type || '')) && payload.festive === undefined && window.voltFestive) payload = Object.assign({}, payload, { festive: window.voltFestive() });
   const run = async () => {
     const w = await getEngine();
     return new Promise((resolve, reject) => {

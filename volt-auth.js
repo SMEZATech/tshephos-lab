@@ -1609,12 +1609,47 @@
   var RETIRED_BY_DEFAULT = { themes: { classic: 1, cinematic: 1, modern: 1, editorial: 1, bold: 1 } };
   window.voltRetiredDefaults = RETIRED_BY_DEFAULT;
   function retired(group, key) {
+    // The Festive look is SEASONAL: outside the dates (or with the owner's Christmas switch off) it rests,
+    // whatever anyone ticked; see FESTIVE_SEASON below.
+    if (group === "themes" && key === "festive" && !festiveOn()) return true;
     var s = orgSettings(), v = s && s[group] && s[group][key];
     if (v === false) return true;      // the owner retired it in Admin
     if (v === true) return false;      // the owner re-enabled it in Admin: beats the list below
     return !!(RETIRED_BY_DEFAULT[group] && RETIRED_BY_DEFAULT[group][key]);
   }
   window.voltRetired = retired;
+
+  /* ---------- the festive season: Christmas 2026 ----------
+     ONE place holds the whole season: its dates, the wording on offer and the owner's switch. Studio and
+     Campaign ask voltFestive() what to send the design engine (studio-engine.js draws the bunting, gift tag
+     and sparkles on top of the finished design: festiveApply); Studio's Festive look asks voltRetired above.
+     January needs no cleanup: after `until` every answer here is "off" by itself, and next year is a new id.
+     The owner's Admin switch (seasonal[id] === false) turns it off early; nothing turns it on outside the
+     dates. Volt only: Vantly shares this file and Studio, and never gets SME's red/green/gold Christmas. */
+  var FESTIVE_SEASON = { id: "xmas-2026", from: "2026-12-01", until: "2027-01-06", ends: "6 January",
+    tags: ["Season\u2019s Greetings", "Merry Christmas"] };
+  window.voltFestiveSeason = BRAND === BRANDS.volt ? FESTIVE_SEASON : null;   // Vantly's pages never see a season
+  function festiveToday() {
+    var d = new Date();
+    return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+  }
+  function festiveInSeason() { var t = festiveToday(); return t >= FESTIVE_SEASON.from && t <= FESTIVE_SEASON.until; }
+  function festiveOn() {
+    if (BRAND !== BRANDS.volt) return false;
+    var s = orgSettings(), v = s && s.seasonal && s.seasonal[FESTIVE_SEASON.id];
+    if (v === false) return false;                 // the owner switched Christmas off in Admin
+    return festiveInSeason();
+  }
+  window.voltFestiveOn = festiveOn;
+  // What a render sends the engine: null when the season is off or this post opted out (tag === ""), else
+  // { tag }. Called with no argument (Campaign) it gets the season's default wording.
+  window.voltFestive = function (tag) {
+    if (!festiveOn() || tag === "" || tag === null) return null;
+    return { tag: String(tag || FESTIVE_SEASON.tags[0]).slice(0, 40) };
+  };
+  // Remember that this browser saw the season live, so the "Christmas is packed away" note in January goes
+  // to people who actually had it, not to someone signing in for the first time on 8 January.
+  try { if (festiveOn() && !localStorage.getItem("volt_festive_seen_" + FESTIVE_SEASON.id)) localStorage.setItem("volt_festive_seen_" + FESTIVE_SEASON.id, String(Date.now())); } catch (e) {}
   function hideModule(k) {
     var sel = 'a[href="' + k + '.html"]';
     [].forEach.call(document.querySelectorAll(sel), function (a) { a.style.display = "none"; });
@@ -1731,13 +1766,25 @@
     editorial: { n: "Editorial", why: "the paper look", to: "Spotlight" },
     spotlight: { n: "Spotlight", why: "the warm-paper look", to: "another design" },
     arch: { n: "Arch", why: "the arch-window look", to: "another design" },
-    bold: { n: "Bold", why: "the oversized-type look", to: "another design" }
+    bold: { n: "Bold", why: "the oversized-type look", to: "another design" },
+    festive: { n: "Festive", why: "the Christmas look", to: "Navy" }
   };
   function announceRetired(s) {
     if (!s || !s.themes) return;
     var seen = {};
     try { seen = JSON.parse(localStorage.getItem(RETIRE_SEEN) || "{}"); } catch (e) {}
     var fresh = Object.keys(s.themes).filter(function (k) { return s.themes[k] === false && !seen[k]; });
+    // The Festive look resting is the SEASON ending, not a refresh: it gets its own note, once, and only in a
+    // browser that had it live (see festiveOn). Anyone else just never sees it.
+    var xmasOver = fresh.indexOf("festive") >= 0;
+    if (xmasOver) {
+      fresh = fresh.filter(function (k) { return k !== "festive"; });
+      seen.festive = Date.now();
+      try { localStorage.setItem(RETIRE_SEEN, JSON.stringify(seen)); } catch (e) {}
+      var hadIt = false;
+      try { hadIt = !!localStorage.getItem("volt_festive_seen_" + FESTIVE_SEASON.id); } catch (e) {}
+      if (!fresh.length) { if (hadIt && !festiveInSeason()) seasonOverNote(); return; }
+    }
     if (!fresh.length) return;
     var k = fresh[0], meta = RETIRE_LABEL[k] || { n: k, why: "that design", to: "another design" };
     // several at once (the monthly refresh) get ONE notice, not five
@@ -1764,6 +1811,24 @@
           : '<div style="color:#888F9D;">' + meta.why.charAt(0).toUpperCase() + meta.why.slice(1) +
             ' has been used a lot lately — time to switch things up. Studio now opens on <b style="color:#B6FF3D;">' +
             meta.to + '</b>.</div>') +
+        '<div style="color:#5B616D;font-size:12px;margin-top:8px;">Nothing you\'ve already made has changed.</div>' +
+        '<button style="margin-top:12px;background:#B6FF3D;color:#0A0B0F;border:none;border-radius:9px;' +
+        'padding:8px 15px;font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit;">Got it</button>';
+      n.querySelector("button").onclick = function () { n.remove(); };
+      document.body.appendChild(n);
+    }, 900);
+  }
+  function seasonOverNote() {
+    setTimeout(function () {
+      if (document.getElementById("va-retire")) return;
+      var n = document.createElement("div");
+      n.id = "va-retire";
+      n.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:100060;max-width:390px;" +
+        "background:linear-gradient(180deg,#14171F,#11141b);border:1px solid rgba(233,185,73,.45);" +
+        "border-radius:14px;padding:16px 18px;box-shadow:0 18px 44px rgba(0,0,0,.55);" +
+        "font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#ECEEF3;font-size:13.5px;line-height:1.55;";
+      n.innerHTML = '<div style="font-weight:800;margin-bottom:6px;">\uD83C\uDF84 Christmas is packed away</div>' +
+        '<div style="color:#888F9D;">The Christmas trim and the Festive look are off until next season.</div>' +
         '<div style="color:#5B616D;font-size:12px;margin-top:8px;">Nothing you\'ve already made has changed.</div>' +
         '<button style="margin-top:12px;background:#B6FF3D;color:#0A0B0F;border:none;border-radius:9px;' +
         'padding:8px 15px;font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit;">Got it</button>';

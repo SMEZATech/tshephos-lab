@@ -111,6 +111,33 @@
     // Every rule in there exists because of a design that shipped broken; see that file's header.
     const { assertDesign } = window.VoltRenderChecks;
 
+    // ---- Christmas 2026: the festive trim ---------------------------------------------------
+    // EVERY design below is rendered a second time with the trim on (studio-engine.js festiveApply), and
+    // everything the trim drew (each pennant as the triangle it is, the gift tag, every star and sparkle,
+    // and the string itself) is checked against the design's OWN draw trace: no line of text and no logo
+    // may be touched. The engine is built to step around them; this is the independent proof, so a new
+    // design or a longer copy line can't quietly put a flag through a headline. ?festive=0 skips the pass.
+    const FESTIVE = new URLSearchParams(location.search).get('festive') !== '0';
+    const XM_TAGS = ['Season\u2019s Greetings', 'Merry Christmas'];
+    let xmCount = 0, xmNoTag = 0, xmNoBunting = 0; const xmLeft = [];
+    function festiveClash(trace, rep, W, H) {
+      if (!rep) return 'festive trim: the engine sent no report';
+      if (rep.error) return 'festive trim threw: ' + rep.error;
+      const A = W * H;
+      const obs = (trace || []).filter(t => (t.kind === 'text' && String(t.text || '').trim()) || (t.kind === 'image' && t.w * t.h < A * 0.08));
+      const rect = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      const tri = (f, b) => {          // a pennant: full width at the string, a point at the bottom
+        if (b.y >= f.y + f.h || b.y + b.h <= f.y) return false;
+        const cx = f.x + f.w / 2, hw = (f.w / 2) * (1 - Math.max(0, b.y - f.y) / f.h);
+        return b.x < cx + hw && b.x + b.w > cx - hw;
+      };
+      for (const b of (rep.boxes || [])) for (const t of obs) {
+        if (b.kind === 'flag' ? tri(b, t) : rect(b, t))
+          return 'festive trim: a ' + b.kind + ' touches ' + (t.kind === 'text' ? '"' + String(t.text).slice(0, 40) + '"' : 'the logo');
+      }
+      return null;
+    }
+
     function post(payload) {
       return new Promise((resolve, reject) => {
         const t = setTimeout(() => { cleanup(); reject(new Error('timeout 15s')); }, 15000);
@@ -169,6 +196,16 @@
           else if (v.warn) r.warn = v.warn;
           if (r.ok && MARKET_STRICT.test(name)) { const m = strictMarket(done.trace); if (m) { r.ok = false; r.why = m; } }
         }
+        if (r.ok && FESTIVE && /^render-/.test(payload.type)) {
+          const fx = await post(Object.assign({}, payload, { festive: { tag: XM_TAGS[xmCount % 2] } }));
+          xmCount++;
+          const rep = fx.festive || null;
+          // the trace is the DESIGN's (the trim draws nothing into it), so it is the same one the checks above passed
+          const W = payload.w || (payload.state ? (expectW / S) : 0), H = payload.h || (payload.state ? (expectH / S) : 0);
+          const clash = festiveClash(fx.trace || (fx.traces && fx.traces[0] && fx.traces[0].trace), rep, W || expectW / S, H || expectH / S);
+          if (clash) { r.ok = false; r.why = clash; }
+          else if (rep) { if ((rep.left || []).includes('tag')) { xmNoTag++; xmLeft.push(name + ' (tag)'); } if ((rep.left || []).includes('bunting')) { xmNoBunting++; xmLeft.push(name + ' (bunting)'); } }
+        }
       } catch (e) { r = { ok: false, why: e.message }; }
       results.push({ name, ...r });
       row(name, r);
@@ -179,14 +216,28 @@
 
     // 3) Creative matrix: 5 themes x 3 formats
     const themeSigs = {};
-    for (const th of ['classic', 'navy', 'spotlight', 'arch', 'cinematic', 'modern', 'editorial', 'bold']) {
+    for (const th of ['classic', 'navy', 'spotlight', 'arch', 'cinematic', 'modern', 'editorial', 'bold', 'festive']) {
       for (const f of ['square', 'landscape', 'portrait']) {
         const st = { ...baseState, theme: th, format: f };
         const r = await run('standard/' + th + '/' + f,
           { type: 'render-single', state: st, brand, slideIdx: 0, featuredBlob, logoBlob, fontBuffers: {}, scale: S, trace: true, filename: 't.png' },
           EXPECT[f][0] * S, EXPECT[f][1] * S);
-        if (f === 'square' && r.sig) themeSigs[th] = r.sig;
+        // Festive is the Navy layout wrapped in a ribbon ON PURPOSE (Christmas only), so it sits out the
+        // uniqueness test below and is held instead to visibly differing from Navy (the ribbon must be drawn).
+        if (f === 'square' && r.sig && th !== 'festive') themeSigs[th] = r.sig;
       }
+    }
+    {
+      const thumb = async (st) => {
+        const d = await post({ type: 'render-single', state: st, brand, slideIdx: 0, featuredBlob, logoBlob, fontBuffers: {}, scale: S, filename: 't.png', festive: null });
+        const bmp = await createImageBitmap(d.blob), c = new OffscreenCanvas(48, 48), x = c.getContext('2d');
+        x.drawImage(bmp, 0, 0, 48, 48); return x.getImageData(0, 0, 48, 48).data;
+      };
+      const a = await thumb({ ...baseState, theme: 'navy', format: 'square' }), b = await thumb({ ...baseState, theme: 'festive', format: 'square' });
+      let diff = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) diff++;
+      const ok = diff >= 60;   // the ribbon crosses the photo twice: well over 60 of the 2,304 thumbnail pixels change
+      results.push({ name: 'festive-vs-navy', ok, why: 'the Festive look renders like plain Navy (' + diff + ' px differ): the ribbon is missing' });
+      row('festive look differs from navy (' + diff + ' of 2304 px)', { ok, why: 'the ribbon is missing', dim: '—' });
     }
     // Theme uniqueness (square)
     const names = Object.keys(themeSigs);
@@ -431,6 +482,11 @@
       }
     }
 
+    if (FESTIVE) {
+      const left = (xmNoTag || xmNoBunting) ? ('left out the gift tag on ' + xmNoTag + ' and the bunting on ' + xmNoBunting + ' (no room clear of the copy): ' + xmLeft.slice(0, 4).join(', ')) : '';
+      results.push({ name: 'festive-trim', ok: xmCount > 0, why: 'the festive pass rendered nothing', warn: left || undefined });
+      row('festive trim: ' + xmCount + ' designs re-rendered with the trim' + (left ? '; ' + left : ', none touching copy'), { ok: xmCount > 0, warn: left || undefined, why: 'nothing rendered', dim: '—' });
+    }
     const total = results.length;
     const passed = results.filter(r => r.ok).length;
     banner.className = failCount === 0 ? 'pass' : 'fail';

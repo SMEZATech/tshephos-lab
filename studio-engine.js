@@ -523,8 +523,18 @@ const Layouts = {
     navy(r, s, assets) {
         const red = BRAND.red, navy = BRAND.navy;
         BRAND.red = navy; BRAND.navy = red;
-        try { Layouts.classic(r, s, assets); }
+        try { return Layouts.classic(r, s, assets); }
         finally { BRAND.red = red; BRAND.navy = navy; }
+    },
+    // ----- STANDARD: FESTIVE (Christmas 2026, seasonal) -----
+    // Navy, wrapped like a present: a gold ribbon round the PHOTO with a bow where the bands cross (the look
+    // Joel approved, mockups 08/09). The box is the photo rectangle classic() actually drew, radii and all, so
+    // the ribbon follows every format instead of the mockup's hard-coded top 55%. volt-auth.js hides it from
+    // the picker outside the season; the engine always knows how to draw it, so a December post reopened in
+    // January still renders exactly as it was made.
+    festive(r, s, assets) {
+        const box = Layouts.navy(r, s, assets);
+        if (box) xmRibbon(r, box, s.format === 'landscape' ? 0.8 : 1);
     },
     classic(r, s, assets) {
         const W = r.w, H = r.h;
@@ -593,6 +603,7 @@ const Layouts = {
             r.drawIconPath(ICON.globe, innerX + innerW - urlW - 36, footerY + 24, 26, pInk(BRAND.red), 2.5);
             r.drawLines([urlText], urlFont, innerX + innerW - urlW, footerY + 26, urlW, { color: pInk(BRAND.red) });
         }
+        return { x: imgX, y: imgY, w: imgW, h: imgH, radii };   // the photo box (the Festive look wraps it)
     },
 
     // ----- STANDARD: CINEMATIC -----
@@ -1414,6 +1425,7 @@ function renderSlide(state, slideIdx, assets, scale, trace) {
         else if (state.theme === 'navy')      Layouts.navy(r, state, assets);
         else if (state.theme === 'spotlight') Layouts.spotlight(r, state, assets);
         else if (state.theme === 'arch')      Layouts.arch(r, state, assets);
+        else if (state.theme === 'festive')   Layouts.festive(r, state, assets);
         else                                  Layouts.classic(r, state, assets);
     } else if (state.campaign === 'carousel') {
         const slideText = state.slides[slideIdx] || '';
@@ -1434,6 +1446,242 @@ function renderSlide(state, slideIdx, assets, scale, trace) {
     }
 
     return r;
+}
+
+// ============ F2. THE FESTIVE SEASON: one layer on top of every design ============
+// Christmas 2026 (mockups Joel approved: review/christmas-2026/). Studio sends `festive: { tag }` on every
+// render while the season is on (volt-auth.js voltFestive: the dates and the owner's Admin switch live
+// there, in ONE place), and each of the four render paths makes ONE call to festiveApply() after the
+// design is finished. So the whole season is one switch and nothing inside any design changes. Heritage
+// Month was 18 hard-coded call sites that had to be removed by hand in October (6c2e2fd); not again.
+//
+// SA summer Christmas: red/gold/green/cream bunting with gold stars at the hooks, a hanging gift tag, a
+// few gold sun sparkles in the side margins. No snow.
+//
+// IT READS THE DESIGN'S OWN DRAW TRACE TO STAY OFF THE COPY. A flag, the gift tag or a sparkle that would
+// touch any text, a logo, or the chip/button a text sits on is moved or left out; if the bunting STRING
+// would cross something, the swag flattens until it doesn't. That is what makes it safe on every family,
+// every size and every line of copy someone types tomorrow, without anyone hand-checking 2,700 renders.
+//
+// NOTHING HERE IS TRACED. The render guardrails (render-checks.js) keep judging the design and only the
+// design, and the textless Freeform plate keeps the trim as background art instead of turning the gift
+// tag into an editable "headline". The tag text is drawn with ctx directly for that reason.
+const XM = { red: '#C8102E', green: '#0B6E3F', gold: '#E9B949', cream: '#FFF6DF', navy: '#0a2c3d' };
+
+function xmStar(ctx, x, y, R, color, alpha) {
+    ctx.save(); ctx.globalAlpha = alpha == null ? 1 : alpha; ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+        const rr = i % 2 ? R * 0.44 : R, a = -Math.PI / 2 + i * Math.PI / 5;
+        ctx.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a));
+    }
+    ctx.closePath(); ctx.fillStyle = color; ctx.fill(); ctx.restore();
+}
+function xmSparkle(ctx, x, y, R, color, alpha) {
+    ctx.save(); ctx.globalAlpha = alpha == null ? 1 : alpha; ctx.beginPath();
+    ctx.moveTo(x, y - R); ctx.quadraticCurveTo(x, y, x + R, y); ctx.quadraticCurveTo(x, y, x, y + R);
+    ctx.quadraticCurveTo(x, y, x - R, y); ctx.quadraticCurveTo(x, y, x, y - R);
+    ctx.fillStyle = color; ctx.fill(); ctx.restore();
+}
+const xmHit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const xmPad = (t, p) => ({ x: t.x - p, y: t.y - p, w: t.w + p * 2, h: t.h + p * 2 });
+// What the trim must never touch, read from the finished design's trace: every line of text, every small
+// image (a logo or an icon; a photo is fair game, the mockups hang bunting over photos), and every small
+// fill that has text inside it (a pill, a chip, a button). Big panels and backgrounds are not obstacles.
+function xmObstacles(r) {
+    const A = r.w * r.h, tr = r.trace || [], out = [];
+    const texts = tr.filter(t => t.kind === 'text' && String(t.text || '').trim());
+    const holds = (f, t) => t.x >= f.x - 2 && t.y >= f.y - 2 && t.x + t.w <= f.x + f.w + 2 && t.y + t.h <= f.y + f.h + 2;
+    for (const t of tr) {
+        if (!(t.w > 0 && t.h > 0)) continue;
+        if (t.kind === 'text' && String(t.text || '').trim()) out.push(xmPad(t, 6));
+        else if (t.kind === 'image' && t.w * t.h < A * 0.08) out.push(xmPad(t, 2));
+        else if (t.kind === 'fill' && !t.bg && t.w * t.h < A * 0.06 && texts.some(x => holds(t, x))) out.push(xmPad(t, 2));
+    }
+    return out;
+}
+// A pennant is a triangle, so test it as one: its width at the obstacle's top edge, not its bounding box
+// (the narrow tip may hang a few pixels beside a logo without touching it).
+function xmFlagHits(cx, y, half, flagH, b) {
+    if (b.y >= y + flagH || b.y + b.h <= y) return false;
+    const hw = half * (1 - Math.max(0, b.y - y) / flagH);
+    return b.x < cx + hw && b.x + b.w > cx - hw;
+}
+// Plan the bunting at a given top: the deepest swag whose STRING clears every obstacle, then the flags and
+// stars that fit. Returns null when even a taut string would cross something at this height.
+function xmBuntingPlan(r, y0, s, obs, skip) {
+    const W = r.w, flagH = 40 * s, half = 15 * s, step = 54 * s;
+    const swags = W > 1100 ? 3 : 2, segW = W / swags;
+    const near = obs.filter(b => b.y < y0 + 6 * s + 34 * s + flagH + 4 && b.y + b.h > y0 - 4);
+    let sag = null, yAt = null;
+    for (const sg of [34, 24, 14, 6]) {
+        const g = sg * s;
+        const f = (x) => { const k = (Math.min(x, W - 0.01) % segW) / segW; return y0 + 6 * s + g * 4 * k * (1 - k); };
+        let clear = true;
+        for (const b of near) {
+            for (let x = Math.max(0, b.x); x <= Math.min(W, b.x + b.w) && clear; x += 3) {
+                const y = f(x); if (y >= b.y - 2 && y <= b.y + b.h + 2) clear = false;
+            }
+            if (!clear) break;
+        }
+        if (clear) { sag = g; yAt = f; break; }
+    }
+    if (sag == null) return null;
+    const flags = [], stars = [];
+    for (let x = step * 0.6; x < W - step * 0.3; x += step) {
+        const k = (x % segW) / segW; if (k < 0.06 || k > 0.94) continue;   // keep the hook points clean
+        if (skip && x > skip[0] && x < skip[1]) continue;                    // room for the gift tag
+        const y = yAt(x);
+        if (near.some(b => xmFlagHits(x, y, half, flagH, b))) continue;
+        flags.push({ x, y });
+    }
+    for (let i = 0; i <= swags; i++) {
+        const x = Math.min(W - 10 * s, Math.max(10 * s, i * segW)), y = y0 + 8 * s, R = 11 * s;
+        if (near.some(b => xmHit({ x: x - R, y: y - R, w: R * 2, h: R * 2 }, b))) continue;
+        stars.push({ x, y, R });
+    }
+    return { y0, s, sag, swags, segW, yAt, flags, stars, half, flagH, bottom: y0 + 6 * s + sag + flagH };
+}
+function xmDrawBunting(r, p) {
+    const ctx = r.ctx, W = r.w, s = p.s;
+    // The string must show on paper AND on navy: read the actual pixels under it (a few, not one).
+    let R = 0, G = 0, B = 0, n = 0;
+    for (let i = 1; i < 8; i++) {
+        try {
+            const px = ctx.getImageData(Math.round(W * i / 8 * r.scale), Math.round((p.y0 + 4) * r.scale), 1, 1).data;
+            R += px[0]; G += px[1]; B += px[2]; n++;
+        } catch (e) { }
+    }
+    if (n) { R /= n; G /= n; B /= n; }
+    const light = n ? (0.2126 * R + 0.7152 * G + 0.0722 * B) > 150 : false;
+    // On a RED design (Newsletter's red hero, the Bold look) red pennants vanish into the ground, so the
+    // red flag becomes white there; gold, cream and green still read on red.
+    const reddish = !light && R > 110 && R > G * 1.7 && R > B * 1.5;
+    ctx.save();
+    ctx.strokeStyle = light ? 'rgba(15,23,42,0.55)' : 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.2 * s; ctx.beginPath();
+    for (let x = 0; x <= W; x += 4) { const y = p.yAt(x); x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.stroke();
+    const cols = [reddish ? '#ffffff' : XM.red, XM.gold, XM.green, light ? XM.navy : XM.cream];
+    p.flags.forEach((f, i) => {
+        ctx.beginPath(); ctx.moveTo(f.x - p.half, f.y); ctx.lineTo(f.x + p.half, f.y); ctx.lineTo(f.x, f.y + p.flagH); ctx.closePath();
+        ctx.fillStyle = cols[i % cols.length]; ctx.fill();
+        ctx.lineWidth = 1.2 * s; ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.stroke();
+    });
+    p.stars.forEach(st => xmStar(ctx, st.x, st.y, st.R, XM.gold));
+    ctx.restore();
+}
+// The gift tag: try the right (the mockups), then the middle, then the left, then a size smaller; if a
+// design has copy in all three spots, it goes without a tag rather than sit on the copy.
+function xmTagPlan(r, text, obs, top, s, land) {
+    const W = r.w, t = String(text || '').toUpperCase();
+    if (!t) return null;
+    for (const ss of [s, s * 0.85]) {
+        const font = { family: 'Oswald', weight: '700', size: Math.round(20 * ss) };
+        const w = r.textWidth(t, font) + 46 * ss, h = 40 * ss, yTop = top + 22 * ss;
+        for (const fx of (land ? [0.84, 0.5, 0.16] : [0.79, 0.5, 0.21])) {
+            const cx = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, W * fx));
+            const box = { x: cx - w / 2, y: yTop, w, h: 14 * ss + h };
+            if (obs.some(b => xmHit(box, b))) continue;
+            return { t, font, ss, cx, yTop, w, h, x: cx - w / 2, y: yTop + 14 * ss, box };
+        }
+    }
+    return null;
+}
+function xmDrawTag(r, p) {
+    const ctx = r.ctx, s = p.ss, x = p.x, y = p.y, w = p.w, h = p.h;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.6 * s;
+    ctx.beginPath(); ctx.moveTo(x + 16 * s, p.yTop); ctx.lineTo(x + 16 * s, y + h / 2); ctx.stroke();
+    ctx.shadowColor = 'rgba(0,0,0,0.28)'; ctx.shadowBlur = 10 * s; ctx.shadowOffsetY = 3 * s;
+    ctx.beginPath();                                   // a tag with a clipped left point
+    ctx.moveTo(x + 14 * s, y); ctx.lineTo(x + w - 8 * s, y); ctx.quadraticCurveTo(x + w, y, x + w, y + 8 * s);
+    ctx.lineTo(x + w, y + h - 8 * s); ctx.quadraticCurveTo(x + w, y + h, x + w - 8 * s, y + h);
+    ctx.lineTo(x + 14 * s, y + h); ctx.lineTo(x, y + h / 2); ctx.closePath();
+    ctx.fillStyle = XM.cream; ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.beginPath(); ctx.arc(x + 16 * s, y + h / 2, 4 * s, 0, 7); ctx.fillStyle = XM.red; ctx.fill();
+    // ctx directly, NOT r.drawLines: drawLines writes the trace, and this is decoration, not design copy
+    r.setFont(p.font); ctx.textBaseline = 'top'; ctx.fillStyle = XM.red;
+    ctx.fillText(p.t, x + 28 * s, y + (h - p.font.size * 1.15) / 2);
+    ctx.restore();
+}
+// The Festive Creative look: a gold ribbon wrapped round the photo with a bow where the bands cross.
+// `box` is the layout's REAL photo rectangle (radii included), so it fits every size and format.
+function xmRibbon(r, box, scale) {
+    const ctx = r.ctx, s = scale || 1, bw = 30 * s;
+    const vx = box.x + box.w * 0.78, hy = box.y + box.h * 0.36;
+    ctx.save();
+    if (box.radii) r.roundRectPath(box.x, box.y, box.w, box.h, box.radii); else { ctx.beginPath(); ctx.rect(box.x, box.y, box.w, box.h); }
+    ctx.clip();
+    const band = (x, y, w, h, vertical) => {
+        const g = vertical ? ctx.createLinearGradient(x, 0, x + w, 0) : ctx.createLinearGradient(0, y, 0, y + h);
+        g.addColorStop(0, '#B8862B'); g.addColorStop(0.5, '#F6D67A'); g.addColorStop(1, '#B8862B');
+        ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        vertical ? ctx.fillRect(x + w * 0.2, y, 2 * s, h) : ctx.fillRect(x, y + h * 0.2, w, 2 * s);
+    };
+    ctx.shadowColor = 'rgba(0,0,0,0.25)'; ctx.shadowBlur = 8 * s;
+    band(box.x, hy - bw / 2, box.w, bw, false);
+    band(vx - bw / 2, box.y, bw, box.h, true);
+    ctx.restore();
+    ctx.save(); ctx.translate(vx, hy); ctx.shadowColor = 'rgba(0,0,0,0.3)'; ctx.shadowBlur = 10 * s;
+    const loop = (rot) => {
+        ctx.save(); ctx.rotate(rot); ctx.beginPath();
+        ctx.moveTo(0, 0); ctx.bezierCurveTo(30 * s, -46 * s, 86 * s, -34 * s, 74 * s, 6 * s); ctx.bezierCurveTo(62 * s, 30 * s, 22 * s, 18 * s, 0, 0);
+        const g = ctx.createLinearGradient(0, -40 * s, 0, 30 * s); g.addColorStop(0, '#F6D67A'); g.addColorStop(1, '#B8862B');
+        ctx.fillStyle = g; ctx.fill(); ctx.restore();
+    };
+    loop(-0.25); loop(Math.PI + 0.25);
+    ctx.beginPath(); ctx.moveTo(-6 * s, 6 * s); ctx.lineTo(-30 * s, 70 * s); ctx.lineTo(-14 * s, 62 * s); ctx.lineTo(-4 * s, 76 * s); ctx.lineTo(4 * s, 8 * s); ctx.fillStyle = '#C99A3A'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(6 * s, 6 * s); ctx.lineTo(32 * s, 66 * s); ctx.lineTo(16 * s, 60 * s); ctx.lineTo(8 * s, 74 * s); ctx.lineTo(-2 * s, 8 * s); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, 14 * s, 0, 7); ctx.fillStyle = '#E2B550'; ctx.fill();
+    ctx.restore();
+}
+// The whole trim. Returns a report of what was drawn and where (the render tests check every box in it
+// against the design's text), and what was left out and why.
+function festiveOverlay(r, f) {
+    const W = r.w, H = r.h, ctx = r.ctx;
+    const story = H / W >= 1.7, land = W > H * 1.2, s = land ? 0.8 : 1;
+    const obs = xmObstacles(r);
+    const band = 6 * s + 34 * s + 40 * s;
+    // Where the bunting hangs. A Story keeps it under Instagram's profile row (the same 9.9% safe line
+    // every premium design respects); if a design already starts on that line, it may hang in the top
+    // margin above it instead, which only the profile row overlaps.
+    const tops = story ? [Math.round(H * 0.099), Math.max(0, Math.round(H * 0.099 - band - 6))] : [0];
+    const report = { boxes: [], left: [] };
+    let plan = null, top = tops[0], tag = null;
+    for (const t0 of tops) {
+        const tg = xmTagPlan(r, f && f.tag, obs, t0, s, land);
+        const skip = tg ? [tg.x - 10 * s, tg.x + tg.w + 10 * s] : null;
+        const p = xmBuntingPlan(r, t0, s, obs, skip);
+        if (p) { plan = p; top = t0; tag = tg; break; }
+    }
+    if (!plan) { report.left.push('bunting'); tag = xmTagPlan(r, f && f.tag, obs, top, s, land); }
+    if (plan) {
+        xmDrawBunting(r, plan);
+        for (let x = 0; x <= W; x += 6) report.boxes.push({ kind: 'string', x, y: plan.yAt(x) - 1.2 * s, w: 1, h: 2.4 * s });
+        plan.flags.forEach(fl => report.boxes.push({ kind: 'flag', x: fl.x - plan.half, y: fl.y, w: plan.half * 2, h: plan.flagH }));
+        plan.stars.forEach(st => report.boxes.push({ kind: 'star', x: st.x - st.R, y: st.y - st.R, w: st.R * 2, h: st.R * 2 }));
+        report.flags = plan.flags.length;
+    }
+    if (tag) { xmDrawTag(r, tag); report.boxes.push(Object.assign({ kind: 'tag' }, tag.box)); report.tag = { x: tag.cx / W, text: tag.t }; }
+    else if (f && f.tag) report.left.push('tag');
+    // sun sparkles, outer margins only
+    [[0.035, 0.55, 9], [0.965, 0.48, 12], [0.03, 0.7, 6], [0.97, 0.64, 7]].forEach(([x, y, R]) => {
+        const b = { x: W * x - R * s, y: H * y - R * s, w: R * s * 2, h: R * s * 2 };
+        if (obs.some(o => xmHit(b, o))) return;
+        xmSparkle(ctx, W * x, H * y, R * s, XM.gold, 0.9);
+        report.boxes.push(Object.assign({ kind: 'sparkle' }, b));
+    });
+    report.top = top;
+    return report;
+}
+// The ONE line each render path calls, after the design and before the PNG. The trace was switched on for
+// the trim's sake (see the paths); production never asked for it, so it is dropped again here.
+function festiveApply(r, msg) {
+    if (msg && msg.festive && typeof msg.festive === 'object') {
+        try { r.festiveReport = festiveOverlay(r, { tag: String(msg.festive.tag || '').slice(0, 40) }); }
+        catch (e) { r.festiveReport = { error: String(e && e.message || e) }; }   // a trim bug must never cost the design
+    }
+    if (!(msg && msg.trace)) r.trace = null;
 }
 
 // ============ G. MESSAGE HANDLER ============
@@ -4092,7 +4340,8 @@ async function handleMessage(e) {
             const featured = await blobToBitmap(msg.featuredBlob);
             const W = msg.w || 1080, H = msg.h || 1080, scale = msg.scale || 2;
             const r = new CanvasRenderer(W, H, scale);
-            if (msg.trace) r.trace = [];      // render tests ask for the draw log; production never does
+            // render tests ask for the draw log; the festive trim needs it to stay off the copy (festiveApply drops it again)
+            if (msg.trace || msg.festive) r.trace = [];
             if (msg.textless) r.suppressText = true;   // plate for the editable handoff (see drawLines)
             if (W > H * 1.2) {
                 drawLandscape(r, msg.premType, msg.dir, msg.vals, { logoW, logoC, featured });
@@ -4103,9 +4352,10 @@ async function handleMessage(e) {
                 // canvas (see pGeom), so the design is full-bleed at every dimension.
                 drawPremium(r, msg.premType, msg.dir, msg.vals, { logoW, logoC, featured });
             }
+            festiveApply(r, msg);
             const blob = await r.toBlob('image/png', 1.0);
             if (logoW) logoW.close(); if (logoC) logoC.close(); if (featured) featured.close();
-            post({ type: 'done', blob, filename: msg.filename || 'SME_premium.png', trace: r.trace || null });
+            post({ type: 'done', blob, filename: msg.filename || 'SME_premium.png', trace: r.trace || null, festive: r.festiveReport || null });
             return;
         }
         if (msg.type === 'render-single') {
@@ -4119,13 +4369,14 @@ async function handleMessage(e) {
 
             post({ type: 'progress', percent: 55, label: 'Rendering canvas' });
             const slideIdx = msg.slideIdx !== undefined ? msg.slideIdx : 0;
-            const r = renderSlide(msg.state, slideIdx, assets, msg.scale || 3, msg.trace);
+            const r = renderSlide(msg.state, slideIdx, assets, msg.scale || 3, msg.trace || !!msg.festive);
+            festiveApply(r, msg);
 
             post({ type: 'progress', percent: 85, label: 'Encoding PNG' });
             const blob = await r.toBlob('image/png', 1.0);
 
             post({ type: 'progress', percent: 100, label: 'Done' });
-            post({ type: 'done', blob, filename: msg.filename || 'SME_Graphic.png', trace: r.trace || null });
+            post({ type: 'done', blob, filename: msg.filename || 'SME_Graphic.png', trace: r.trace || null, festive: r.festiveReport || null });
 
             if (featured) featured.close();
             if (logo) logo.close();
@@ -4151,10 +4402,11 @@ async function handleMessage(e) {
                 const pct = 10 + Math.round((i / slides.length) * 80);
                 post({ type: 'progress', percent: pct, label: 'Rendering slide ' + (i + 1) + '/' + slides.length });
                 const r = new CanvasRenderer(W, H, msg.scale || 2);
-                if (msg.trace) r.trace = [];
+                if (msg.trace || msg.festive) r.trace = [];
                 if (s.kind === 'hook') drawCarouselHook(r, msg.label, s.vals, assets, msg.premType);
                 else if (s.kind === 'cta') drawCarouselCTA(r, msg.label, s.vals, assets, msg.premType);
                 else drawPremium(r, msg.premType, s.dir, s.vals, assets);
+                festiveApply(r, msg);
                 if (traces) traces.push({ kind: s.kind || s.dir, trace: r.trace });
                 const blob = await r.toBlob('image/png', 1.0);
                 const buf = await blob.arrayBuffer();
@@ -4189,7 +4441,8 @@ async function handleMessage(e) {
             for (let i = 0; i < numSlides; i++) {
                 const pct = 10 + Math.round((i / numSlides) * 78);
                 post({ type: 'progress', percent: pct, label: 'Rendering slide ' + (i + 1) + '/' + numSlides });
-                const r = renderSlide(msg.state, i, assets, msg.scale || 3);
+                const r = renderSlide(msg.state, i, assets, msg.scale || 3, !!msg.festive);
+                festiveApply(r, msg);
                 const blob = await r.toBlob('image/png', 1.0);
                 const buf  = await blob.arrayBuffer();
                 zip.file('SME_Carousel_Slide_' + (i + 1) + '.png', buf);

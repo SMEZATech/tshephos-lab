@@ -221,6 +221,16 @@
     </ol>
     <div class="call info"><span class="k">🔗</span><div><b>Why it matters:</b> whatever brand is active in Studio is the brand the <b>Video</b> tool uses for intro/outro colours, the logo and the wordmark — so everything stays on-brand without re-typing.</div></div>
   </div>
+  <!-- Christmas 2026: shown only while the season is on (volt-auth.js voltFestiveOn); Volt only. -->
+  <div class="card" id="guide-xmas" style="display:none;">
+    <h3>🎄 Christmas trim (until 6 January)</h3>
+    <ol class="steps">
+      <li>Every Studio design, at every size, gets a festive trim: bunting across the top, a hanging gift tag and a few gold sparkles. It steps around your copy and logo, so nothing you wrote is ever covered. Campaign's creatives get it too.</li>
+      <li>Pick the gift tag's wording per post under <b>Design → 🎄 Christmas trim</b>: <b>Season’s Greetings</b> (the default) or <b>Merry Christmas</b>. Choose <b>Off</b> for a post that shouldn't look festive.</li>
+      <li>Creative posts also get a <b>🎄 Festive</b> theme: the Navy layout with a gold ribbon and bow wrapped round the photo.</li>
+      <li>It all switches itself off after 6 January. Nothing you've already exported changes.</li>
+    </ol>
+  </div>
 
   <!-- ============ STUDIO PREMIUM FAMILIES ============ -->
   <h2 id="premium"><span class="ic">🗂️</span> Studio content families — pick a type, not a blank canvas</h2>
@@ -411,6 +421,7 @@
       <li><b>Modules</b> — hide a whole tool from the nav/rail. Anyone with it already open keeps working; it just stops being offered to others.</li>
       <li><b>Studio designs</b> — retire an overused look from Studio's picker. Retiring never touches graphics already exported.</li>
       <li><b>Premium content types</b> — turn a <a href="#premium">Studio family</a> on/off org-wide.</li>
+      <li id="guide-xmas-admin" style="display:none;"><b>🎄 Christmas</b> — switch the Christmas trim and the Festive look off early for everyone. They end by themselves after 6 January either way.</li>
       <li><b>Instagram &amp; Facebook / TikTok</b> — the one-time social connections used by <a href="#schedule">Schedule</a>.</li>
       <li><b>🔌 AI Tools (MCP)</b> — generate the key that connects an outside AI tool to <span data-brand-name></span>. Full walkthrough in the next section.</li>
     </ul>
@@ -548,6 +559,8 @@
 
     // Sections for modules this brand does not ship. Hiding the tile but leaving a full how-to
     // for it in the guide is worse than not shipping it at all — it documents a dead end.
+    // Christmas 2026: only while the season is on, and only on Volt (voltFestiveOn is false on Vantly)
+    if (window.voltFestiveOn && window.voltFestiveOn()) ['guide-xmas', 'guide-xmas-admin'].forEach(function (id) { var e = document.getElementById(id); if (e) e.style.display = ''; });
     var hidden = window.voltBrandHiddenModules || [];
     hidden.forEach(function (m) {
       var h = document.getElementById(m); if (!h) return;

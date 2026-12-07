@@ -275,8 +275,10 @@ const expect = (name, cond, detail) => { if (cond) { pass++; console.log('  ok  
       if (u.indexOf('/api/projects?id=os1') >= 0) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ project: { id: 'os1', type: 'orgsettings', data: { themes } } }) });
       return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     };
+    // Pinned to February: the Festive look (Christmas 2026) is seasonal, and these checks are about the monthly
+    // refresh, so they must read the same whatever day CI runs them. The season has its own tests below.
     const run = async (handler) => {
-      const { ctx, page, errors } = await open('thabo@smesouthafrica.co.za', handler);
+      const { ctx, page, errors } = await open('thabo@smesouthafrica.co.za', handler, async (pg) => { await pg.clock.setFixedTime(new Date('2027-02-01T10:00:00+02:00')); });
       await page.goto(base + '/studio.html', { waitUntil: 'domcontentloaded' });
       await page.waitForSelector('#theme-navy', { state: 'attached', timeout: 25000 });
       const w = await page.$('#va-welcome-go'); if (w) await w.click();
@@ -286,13 +288,89 @@ const expect = (name, cond, detail) => { if (cond) { pass++; console.log('  ok  
     };
     let o = await run(json(200, {}));
     expect('with no saved settings only Navy, Spotlight and Arch are offered', o.visible.join() === 'arch,navy,spotlight', o.visible);
-    expect('…the resting looks are hidden, not removed (all eight buttons still exist)', o.present.length === 8, o.present);
+    expect('…the resting looks are hidden, not removed (all nine buttons still exist, the seasonal Festive look included)', o.present.length === 9 && o.present.indexOf('festive') >= 0, o.present);
     expect('…and the team is told once, in one notice', /New month, new looks/.test(o.notice) && /Classic/.test(o.notice) && /Arch/.test(o.notice), o.notice);
     expect('no page errors', o.errors.length === 0, o.errors);
     o = await run(settingsRow({ classic: true, editorial: false }));
     expect('an owner switching a resting look on in Admin brings it back; a look they retired stays retired', o.visible.indexOf('classic') >= 0 && o.visible.indexOf('editorial') < 0 && o.visible.indexOf('modern') < 0 && o.visible.indexOf('navy') >= 0, o.visible);
     o = await run(settingsRow({ navy: false }));
     expect('an owner can still retire a live look too', o.visible.indexOf('navy') < 0 && o.visible.indexOf('spotlight') >= 0 && o.visible.indexOf('arch') >= 0, o.visible);
+  }
+
+  console.log('Christmas 2026 (browser):');
+  {
+    // One seasonal layer (volt-auth.js FESTIVE_SEASON + studio-engine.js festiveApply). Every case pins the
+    // clock, so the suite reads the same on 10 December, 7 January and in July.
+    const xmSettings = (data) => (r) => {
+      const u = r.request().url();
+      if (u.indexOf('type=orgsettings') >= 0) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ projects: [{ id: 'os1', type: 'orgsettings' }] }) });
+      if (u.indexOf('/api/projects?id=os1') >= 0) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ project: { id: 'os1', type: 'orgsettings', data } }) });
+      return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+    };
+    const studioAt = async (when, handler, init) => {
+      const { ctx, page, errors } = await open('thabo@smesouthafrica.co.za', handler, async (pg) => {
+        await pg.clock.setFixedTime(new Date(when));
+        if (init) await pg.addInitScript(init);
+      });
+      await page.goto(base + '/studio.html', { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#festive-controls', { state: 'attached', timeout: 25000 });
+      const w = await page.$('#va-welcome-go'); if (w) await w.click();
+      await page.waitForTimeout(2500);
+      return { ctx, page, errors };
+    };
+    const ui = () => ({
+      controls: !document.getElementById('festive-controls').classList.contains('hidden'),
+      look: getComputedStyle(document.getElementById('theme-festive')).display !== 'none',
+      picked: (document.querySelector('.xm-btn.on') || {}).id || '',
+      payload: festivePayload(),
+      looks: [...document.querySelectorAll('.theme-btn')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.id.replace('theme-', '')).sort().join(),
+      notice: (document.getElementById('va-retire') || {}).textContent || ''
+    });
+    {
+      const { ctx, page, errors } = await studioAt('2026-12-10T10:00:00+02:00', json(200, {}));
+      const u = await page.evaluate(ui);
+      expect('in season: the Christmas trim control and the Festive look are offered', u.controls && u.look && u.looks === 'arch,festive,navy,spotlight', u);
+      expect('…starting on "Season’s Greetings", which is what every render is sent', u.picked === 'xm-sg' && u.payload && u.payload.tag === 'Season\u2019s Greetings', u);
+      const r = await page.evaluate(async () => {
+        const base = { type: 'render-premium', brand: brandPayload(), fontBuffers: {}, logoWhiteBlob: null, logoColorBlob: null, premType: 'funding', dir: 'a',
+          vals: { pill: 'Working Capital', head: 'Fuel your growth.', sub: 'Flexible business funding.', b1: 'One', b2: 'Two', b3: 'Three', cta: 'Check Eligibility →' }, w: 1080, h: 1080, scale: 0.4, trace: true, filename: 't.png' };
+        const hash = async (blob) => { const b = new Uint8Array(await blob.arrayBuffer()); let h = 0; for (let i = 0; i < b.length; i++) h = (h * 31 + b[i]) >>> 0; return h; };
+        const on = await postAndWait(getWorker(), base, true);                                   // postAndWait adds the trim
+        const off = await postAndWait(getWorker(), Object.assign({}, base, { festive: null }), true);
+        // the Freeform / Motion plate (textless): the trim is baked in as background art, and the editable
+        // type still comes only from the design (the gift tag must never become a text object)
+        const pOn = await postAndWait(getWorker(), Object.assign({}, base, { textless: true }), true);
+        const pOff = await postAndWait(getWorker(), Object.assign({}, base, { textless: true, festive: null }), true);
+        const plate = { differ: (await hash(pOn.blob)) !== (await hash(pOff.blob)), sameType: JSON.stringify(pOn.trace) === JSON.stringify(pOff.trace),
+                        tagAsText: (pOn.trace || []).some(t => t.kind === 'text' && /GREETINGS|CHRISTMAS/i.test(String(t.text || ''))) };
+        setFestiveTag(''); const optedOut = festivePayload(); setFestiveTag('Merry Christmas'); const mc = festivePayload();
+        return { differ: (await hash(on.blob)) !== (await hash(off.blob)), rep: on.festive, offRep: off.festive, traceSame: JSON.stringify(on.trace) === JSON.stringify(off.trace), optedOut, mc, plate };
+      });
+      expect('the Freeform / Motion plate carries the trim as background art, and the gift tag never becomes editable text', r.plate.differ && r.plate.sameType && !r.plate.tagAsText, r.plate);
+      expect('a render with the trim differs from the same render without it, and the trim was drawn (flags + gift tag)', r.differ && r.rep && r.rep.flags > 3 && r.rep.tag && /SEASON/.test(r.rep.tag.text) && !r.offRep, r.rep);
+      expect('…while the design itself is untouched: its draw trace is identical with or without the trim', r.traceSame, r.traceSame);
+      expect('"Off" sends no trim for this post; "Merry Christmas" sends that wording', r.optedOut === null && r.mc && r.mc.tag === 'Merry Christmas', { optedOut: r.optedOut, mc: r.mc });
+      expect('no page errors', errors.length === 0, errors);
+      await ctx.close();
+    }
+    {
+      const { ctx, page, errors } = await studioAt('2026-12-10T10:00:00+02:00', xmSettings({ modules: {}, themes: {}, premium: {}, seasonal: { 'xmas-2026': false } }));
+      const u = await page.evaluate(ui);
+      expect('the owner switching Christmas off in Admin hides the control and the Festive look, and stops the trim', !u.controls && !u.look && u.payload === null, u);
+      expect('no page errors', errors.length === 0, errors);
+      await ctx.close();
+    }
+    {
+      // 7 January: a browser that HAD the season (the seen flag is set) is told once that it's packed away
+      const { ctx, page, errors } = await studioAt('2027-01-07T10:00:00+02:00', json(200, {}), () => { try { localStorage.setItem('volt_festive_seen_xmas-2026', '1'); localStorage.setItem('volt_retire_seen_v1', JSON.stringify({ classic: 1, cinematic: 1, modern: 1, editorial: 1, bold: 1 })); } catch (e) {} });
+      const u = await page.evaluate(ui);
+      expect('after 6 January the trim and the Festive look are gone by themselves', !u.controls && !u.look && u.payload === null && u.looks === 'arch,navy,spotlight', u);
+      expect('…and someone who had it is told once that Christmas is packed away', /Christmas is packed away/.test(u.notice), u.notice);
+      const back = await page.evaluate(() => { applyStudioSnapshot({ contentType: 'creative', campaign: 'standard', theme: 'festive', format: 'square', festiveTag: 'Merry Christmas' }); return { theme: state.theme, payload: festivePayload() }; });
+      expect('…a session saved on the Festive look reopens on a live look, and sends no trim', back.theme !== 'festive' && back.payload === null, back);
+      expect('no page errors', errors.length === 0, errors);
+      await ctx.close();
+    }
   }
 
   console.log('SmartClip page (browser):');

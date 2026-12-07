@@ -381,6 +381,7 @@
                             <button onclick="setTheme('editorial')" id="theme-editorial" class="vt-opt theme-btn">Editorial</button>
                             <button onclick="setTheme('spotlight')" id="theme-spotlight" class="vt-opt theme-btn">Spotlight</button>
                             <button onclick="setTheme('arch')"      id="theme-arch"      class="vt-opt theme-btn">Arch</button>
+                            <button onclick="setTheme('festive')"   id="theme-festive"   class="vt-opt theme-btn" style="display:none;" title="Christmas: Navy with a gold ribbon and bow round the photo. Until 6 January.">🎄 Festive</button>
                             <button onclick="setTheme('bold')"      id="theme-bold"      class="vt-opt theme-btn">Bold</button>
                         </div>
                     </div>
@@ -410,6 +411,18 @@
                         <button onclick="setFormat('portrait')"  id="btn-portrait"  class="vt-opt format-btn">Portrait <span class="sub">IG feed · 1080×1350</span></button>
                         <button onclick="setFormat('story')"     id="btn-story"     class="vt-opt format-btn">Story <span class="sub">Reels · 1080×1920</span></button>
                     </div>
+                </div>
+
+                <!-- CHRISTMAS 2026: one seasonal layer on every design and size (studio-engine.js festiveApply).
+                     Shown only while the season is on (volt-auth.js voltFestiveOn); the wording is per post. -->
+                <div id="festive-controls" class="vt-sec hidden">
+                    <div class="vt-lbl">🎄 Christmas trim <span class="hint" id="xm-until">— until 6 January</span></div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="setFestiveTag('')" id="xm-off" class="vt-opt xm-btn">Off</button>
+                        <button onclick="setFestiveTag('Season’s Greetings')" id="xm-sg" class="vt-opt xm-btn on">Season’s Greetings</button>
+                        <button onclick="setFestiveTag('Merry Christmas')" id="xm-mc" class="vt-opt xm-btn">Merry Christmas</button>
+                    </div>
+                    <p class="vt-note mt-2">Bunting, a gift tag and gold sparkles on every design and size. They step around your copy and logo, and switch themselves off after 6 January. Creative posts also have a 🎄 Festive look.</p>
                 </div>
             </div>
 
@@ -1095,7 +1108,9 @@
             'Measure social impact alongside financial returns as a core metric.',
             'Read the full breakdown on SME South Africa today.'
         ],
-        isExporting:  false
+        isExporting:  false,
+        // Christmas trim wording for THIS post ('' = off for this post). Seeded from the season's default.
+        festiveTag:   (window.voltFestiveSeason && window.voltFestiveSeason.tags[0]) || 'Season’s Greetings'
     };
 
     // Image asset storage — keep both URL (for DOM preview) and Blob (for worker)
@@ -1696,7 +1711,7 @@
     // =============================================================
     // Preference order when the current theme has been retired. Navy first — it's the calm
     // counterpart to Classic, so the fallback still looks deliberate rather than random.
-    const THEME_ORDER = ['navy', 'spotlight', 'arch', 'classic', 'cinematic', 'modern', 'editorial', 'bold'];
+    const THEME_ORDER = ['navy', 'spotlight', 'arch', 'classic', 'cinematic', 'modern', 'editorial', 'bold', 'festive'];
     function themeRetired(k) { return !!(window.voltRetired && window.voltRetired('themes', k)); }
     function avoidRetiredTheme() {
         if (!themeRetired(state.theme)) return false;
@@ -1717,6 +1732,28 @@
         state.theme = themeName;
         pickOne('.theme-btn', document.getElementById('theme-' + themeName));
         renderLayout();
+    }
+
+    // ================= CHRISTMAS 2026: ONE SEASONAL LAYER =================
+    // The engine draws the trim on top of the finished design (studio-engine.js festiveApply). All Studio
+    // does is say so: postAndWait() adds `festive` to EVERY render request (preview, export, All 4 sizes,
+    // carousels, Story, Scheduler, Freeform), so what you preview is what downloads. Whether the season is on
+    // lives in volt-auth.js (voltFestive: dates + the owner's Admin switch); this only holds the per-post wording.
+    function festivePayload() { return window.voltFestive ? window.voltFestive(state.festiveTag) : null; }
+    function setFestiveTag(t) { state.festiveTag = t; syncFestiveUI(); renderLayout(); }
+    function syncFestiveUI() {
+        const on = !!(window.voltFestiveOn && window.voltFestiveOn());
+        const box = document.getElementById('festive-controls'); if (box) box.classList.toggle('hidden', !on);
+        const id = state.festiveTag === '' ? 'xm-off' : (state.festiveTag === 'Merry Christmas' ? 'xm-mc' : 'xm-sg');
+        pickOne('.xm-btn', document.getElementById(id));
+        return on;
+    }
+    // Say it once per browser: the trim appears on every export by itself, so people need to know where it's switched.
+    function festiveIntro() {
+        if (!syncFestiveUI()) return;
+        const k = 'volt_festive_intro_' + ((window.voltFestiveSeason && window.voltFestiveSeason.id) || 'x');
+        try { if (localStorage.getItem(k)) return; localStorage.setItem(k, String(Date.now())); } catch (e) { return; }
+        setTimeout(() => showToast('🎄 Christmas trim is on for every design until 6 January. Change the wording or switch it off under Design.', 'success'), 1200);
     }
 
     function setFormat(formatName) {
@@ -2916,6 +2953,7 @@
         return new Promise((resolve, reject) => {
             const reqId = ++_reqSeq;
             payload = Object.assign({}, payload, { id: reqId });
+            if (/^render-/.test(String(payload.type || '')) && payload.festive === undefined) payload.festive = festivePayload();
             const onMsg = (ev) => {
                 const m = ev.data;
                 if (m && m.id !== undefined && m.id !== reqId) return;     // somebody else's reply
@@ -3339,7 +3377,7 @@
     }
     function lookId(rec) { return rec.campaign === 'standard' ? ('standard:' + rec.theme) : rec.campaign; }
     function lookLabel(rec) {
-        if (rec.campaign === 'standard') return ({ classic: 'Classic', cinematic: 'Cinematic', modern: 'Modern', spotlight: 'Spotlight', arch: 'Arch' }[rec.theme] || 'Standard');
+        if (rec.campaign === 'standard') return ({ classic: 'Classic', cinematic: 'Cinematic', modern: 'Modern', spotlight: 'Spotlight', arch: 'Arch', festive: 'Festive' }[rec.theme] || 'Standard');
         return ({ carousel: 'Carousel', poll: 'Poll', whatsapp: 'WhatsApp', stat: 'Stat Spotlight', quote: 'Quote' }[rec.campaign] || rec.campaign);
     }
 
@@ -3458,6 +3496,7 @@
             { id: 'standard:modern',    label: 'Modern',           apply: () => { setCampaign('standard'); setTheme('modern'); } },
             { id: 'standard:spotlight', label: 'Spotlight',        apply: () => { setCampaign('standard'); setTheme('spotlight'); } },
             { id: 'standard:arch',      label: 'Arch',             apply: () => { setCampaign('standard'); setTheme('arch'); } },
+            { id: 'standard:festive',   label: 'Festive',          apply: () => { setCampaign('standard'); setTheme('festive'); } },
             { id: 'carousel',           label: 'a Carousel',       apply: () => setCampaign('carousel') },
             { id: 'poll',               label: 'a Poll',           apply: () => setCampaign('poll') },
             { id: 'whatsapp',           label: 'a WhatsApp post',  apply: () => setCampaign('whatsapp') },
@@ -3786,11 +3825,12 @@
         // Never open on a design the owner has retired — fall through to the first live one.
         // (Retirement can land after this tab was already open, so re-check when settings arrive.)
         avoidRetiredTheme();
+        festiveIntro();
         // A hand-off always wins over a restored session — it's the more recent intent.
         window._voltHandoff = applyCampaignCreative() || applyCopyLabHandoff() || applyRoundupLink() || false;
         if (!window._voltHandoff && !restoreStudioSession()) setCampaign('standard');
         registerStudioAutosave();
-        document.addEventListener('volt:orgsettings', () => { if (avoidRetiredTheme()) renderLayout(); });
+        document.addEventListener('volt:orgsettings', () => { syncFestiveUI(); if (!avoidRetiredTheme()) renderLayout(); });
         window.addEventListener('resize', resizeWrapper);
 
         // Kick off font preload in background — don't block UI
@@ -3905,6 +3945,7 @@
             contentType: state.contentType, premiumDir: state.premiumDir,
             campaign: state.campaign, theme: state.theme, format: state.format,
             showFooter: state.showFooter, currentSlide: state.currentSlide,
+            festiveTag: state.festiveTag,
             slides: state.slides.slice(),
             premVals: state.contentType === 'creative' ? null : Object.assign({}, premVals)
         };
@@ -3919,6 +3960,7 @@
                 const f = document.getElementById('toggle-footer'); if (f) f.checked = s.showFooter;
             }
             if (typeof s.currentSlide === 'number') state.currentSlide = s.currentSlide;
+            if (typeof s.festiveTag === 'string') { state.festiveTag = s.festiveTag; syncFestiveUI(); }
             if (s.contentType && /^r26/.test(s.contentType) && !PREMIUM[s.contentType]) { holdR26Snapshot(s); return true; }
             if (s.format) setFormat(s.format);
             if (s.contentType && s.contentType !== 'creative' && PREMIUM[s.contentType]) {
@@ -3934,7 +3976,7 @@
             } else {
                 setContentType('creative');
                 if (s.campaign) setCampaign(s.campaign);
-                if (s.theme) setTheme(s.theme);
+                if (s.theme) setTheme(themeRetired(s.theme) ? (THEME_ORDER.find(k => !themeRetired(k)) || s.theme) : s.theme);
             }
             return true;
         } finally { _studioRestoring = false; }

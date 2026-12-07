@@ -116,6 +116,15 @@
     <div class="hint" id="varietyHint"></div>
   </div>
 
+  <!-- CHRISTMAS 2026: the owner's switch for the seasonal layer (volt-auth.js FESTIVE_SEASON). Saved in the same
+       org-settings row as everything above, under `seasonal`. It can switch the season OFF early; nothing here
+       (or anywhere) can switch it on outside its dates, so January needs no cleanup. -->
+  <div class="card" id="xmCard" style="display:none;">
+    <h2>🎄 Christmas</h2>
+    <p class="h-note" id="xmNote">Bunting, a gift tag and gold sparkles on every Studio and Campaign design, and the Festive look in Studio's Creative themes. On by itself until 6 January, then off by itself. Switch it off here to end it early for everyone.</p>
+    <div id="seasonList"></div>
+  </div>
+
   <div class="card">
     <h2>Premium content types</h2>
     <p class="h-note">The Funding / Solutions / Newsletter / Resources design families used by Studio and Campaign.</p>
@@ -200,7 +209,11 @@ const THEMES = [
   { k:'modern',    n:'Modern',    d:'Light, clean, editorial spacing',        sw:'#f3f5f9' },
   { k:'editorial', n:'Editorial', d:'Paper-white, typographic',               sw:'#ffffff' },
   { k:'bold',      n:'Bold',      d:'Oversized type, high contrast',          sw:'#0a2c3d' },
-];
+  { k:'festive',   n:'Festive',   d:'Christmas: the Navy layout with a gold ribbon and bow round the photo. Seasonal: it rests by itself after 6 January', sw:'#E9B949', isNew:true },
+].filter(t => t.k !== 'festive' || window.voltFestiveSeason);   // Vantly has no season
+const XM_SEASON = window.voltFestiveSeason || null;
+const SEASONAL = XM_SEASON ? [{ k: XM_SEASON.id, n: 'Christmas trim + Festive look', e: '🎄',
+  d: 'Every design gets bunting, a gift tag and sparkles that step around the copy; the wording is picked per post in Studio. Off by itself after ' + XM_SEASON.ends + '.' }] : [];
 const PREM = [
   { k:'funding',    n:'Business Funding',    d:'3 directions' },
   { k:'solutions',  n:'Solutions & Reviews', d:'3 directions' },
@@ -208,7 +221,7 @@ const PREM = [
   { k:'resources',  n:'Resources',           d:'3 directions' },
 ];
 // Every premium type defaults ON (opt-out): a missing setting means "on", so isOn() is just "not false".
-let settings = { modules:{}, themes:{}, premium:{} };
+let settings = { modules:{}, themes:{}, premium:{}, seasonal:{} };
 let settingsId = null;
 
 function isOn(group, key){
@@ -234,6 +247,12 @@ function render(){
   $('#modList').innerHTML   = MODULES.map(m => rowHtml('modules', m)).join('');
   $('#themeList').innerHTML = THEMES.map(t => rowHtml('themes', t)).join('');
   $('#premList').innerHTML  = PREM.map(p => rowHtml('premium', p)).join('');
+  if (SEASONAL.length) {
+    $('#xmCard').style.display = '';
+    $('#seasonList').innerHTML = SEASONAL.map(x => rowHtml('seasonal', x)).join('');
+    if (window.voltFestiveOn && !window.voltFestiveOn() && isOn('seasonal', XM_SEASON.id))
+      $('#xmNote').textContent = 'Christmas is outside its dates right now, so it is off for everyone whatever this switch says. It comes back next season.';
+  }
   document.querySelectorAll('.sw').forEach(sw => sw.addEventListener('click', () => {
     if(sw.classList.contains('locked')) return;
     const row = sw.closest('.row');
@@ -256,7 +275,7 @@ async function load(){
       settingsId = row.id;
       const full = await (await fetch(API + '/projects?id=' + row.id)).json();
       const d = full.project && full.project.data;
-      if(d) settings = { modules:d.modules||{}, themes:d.themes||{}, premium:d.premium||{} };
+      if(d) settings = { modules:d.modules||{}, themes:d.themes||{}, premium:d.premium||{}, seasonal:d.seasonal||{} };
     }
   }catch(e){}
   render();
@@ -618,7 +637,7 @@ function boot(){
   }
   $('#root').style.display = 'block';
   $('#saveBtn').addEventListener('click', save);
-  $('#resetBtn').addEventListener('click', ()=>{ settings = { modules:{}, themes:{}, premium:{} };
+  $('#resetBtn').addEventListener('click', ()=>{ settings = { modules:{}, themes:{}, premium:{}, seasonal:{} };
     Object.keys((window.voltRetiredDefaults || {}).themes || {}).forEach(k => { settings.themes[k] = true; });   // "all back on" includes the resting looks
     render(); setStatus('All modules and designs back on — hit Save.', 'busy'); });
   load();
