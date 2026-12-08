@@ -1432,9 +1432,12 @@ var XMAS_EMAIL = (function () {
   return { strip: strip, signoff: signoff, C: C };
 })();
 // The wording for THIS email, or '' when the season is off (dates, the owner's Admin switch, Vantly) or
-// the email opted out. The gated 2026 templates have their own type system and are left alone.
+// the email opted out. A template with its own type system (the gated 2026 ones) brings its own
+// festive pieces as `festive: {strip, signoff}`; one with a type system but no pieces is left alone.
+function xmasParts(){ return currentTpl().festive || XMAS_EMAIL; }
 function xmasEmailTag(){
-  if(!(window.voltFestiveOn && window.voltFestiveOn()) || currentTpl().typo) return '';
+  if(!(window.voltFestiveOn && window.voltFestiveOn())) return '';
+  if(currentTpl().typo && !currentTpl().festive) return '';
   const el = document.getElementById('xmasTag');
   return el ? el.value : 'Season\u2019s Greetings';
 }
@@ -1455,8 +1458,8 @@ function assemble(bodyHtml, editable){
   // outside the editable area, like the shell, and are fully inline-styled.
   let top = shellTopWithGreeting();
   const xt = xmasEmailTag();
-  if(xt){ const at = top.lastIndexOf(XMAS_GREET_MARK); const strip = XMAS_EMAIL.strip(xt); top = at >= 0 ? top.slice(0, at) + strip + top.slice(at) : top + strip; }
-  return normalizeFontStacks(ensureFontFamily(top + '\n' + content + (xt ? '\n' + XMAS_EMAIL.signoff(xt) : '') + '\n' + currentTpl().bottom(), typo), typo);
+  if(xt){ const at = top.lastIndexOf(XMAS_GREET_MARK); const strip = xmasParts().strip(xt); top = at >= 0 ? top.slice(0, at) + strip + top.slice(at) : top + strip; }
+  return normalizeFontStacks(ensureFontFamily(top + '\n' + content + (xt ? '\n' + xmasParts().signoff(xt) : '') + '\n' + currentTpl().bottom(), typo), typo);
 }
 // Minimal Outlook + Gmail-safe wrapper: MSO ghost table (fixes Outlook width) + a 600px
 // centred container with safe defaults. Used for pasted/imported HTML.

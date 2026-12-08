@@ -28,6 +28,12 @@ function r26Email(ctx) {
   const WARM = "linear-gradient(135deg,#FFF8EE 0%,#FDEFF2 100%)";
   const SITE = "https://smesouthafrica.co.za";
   const PH = "https://placehold.co/520x273/F0F5F9/6A7581?text=Article+image";
+  // Masthead defaults follow the day the email is built (the approved October issues hard-coded their own
+  // send dates, so an empty Date box printed "27 Oct 2026" on a December send). The box still overrides.
+  const NOW = new Date();
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const TODAY = NOW.getDate() + " " + MONTHS[NOW.getMonth()].slice(0, 3) + " " + NOW.getFullYear();
+  const MONTH = MONTHS[NOW.getMonth()];
 
   // ------------------------------------------------------------------ type + furniture
   const p = (t, size, color, weight, mb, lh, align) => `<p style="margin:0 0 ${mb == null ? 16 : mb}px 0;font-family:${I};font-size:${size || 16}px;line-height:${lh || 1.65};color:${color || INK};font-weight:${weight || 400};text-align:${align || "left"};">${t}</p>`;
@@ -271,12 +277,39 @@ ${right}
   }
   const DIGEST = `Too many emails? <a href="mailto:info@smesouthafrica.co.za?subject=Send%20me%20the%20monthly%20digest%20instead" style="color:rgba(255,255,255,0.75);text-decoration:underline;">Get just the monthly digest</a> &middot;`;
 
+  // ------------------------------------------------------------------ Christmas, in the 2026 CI
+  // email.html adds these around a 2026 template while the season is on (voltFestiveOn, the owner's Admin
+  // switch, and the per-email "Christmas touch" picker), exactly where it puts the 2024 ones: the bunting
+  // above the greeting, the card above the footer. CI only: no gold, no Oswald, orange never as text, the
+  // accent gradient left for the email's own hero button. Pennants are plain blocks (no CSS triangles:
+  // Outlook paints transparent borders black).
+  const esc = (x) => String(x || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  function festStrip(tag) {
+    const cols = [RED, ORANGE, GREEN, NAVY], n = 14;
+    let cells = "";
+    for (let i = 0; i < n; i++) cells += `<td align="center" valign="top" width="${Math.floor(100 / n)}%" style="padding:0;font-size:0;line-height:0;"><div style="width:16px;height:${i % 2 ? 16 : 22}px;margin:0 auto;background-color:${cols[i % 4]};border-radius:0 0 8px 8px;font-size:0;line-height:0;">&nbsp;</div></td>`;
+    return `<!-- Christmas (2026 CI): bunting -->
+<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:0 0 ${tag ? 6 : 22}px 0;"><tr><td colspan="${n}" height="3" bgcolor="${NAVY}" style="height:3px;font-size:0;line-height:0;background:${NAVY};border-radius:2px;">&nbsp;</td></tr><tr>${cells}</tr></table>
+` + (tag ? `<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:0 0 18px 0;"><tr><td align="right" style="padding:0;"><span style="display:inline-block;background-color:${TINT};color:${RED};font-family:${J};font-size:11px;line-height:14px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;padding:6px 12px;border-radius:999px;">&#10022;&nbsp; ${esc(tag)}</span></td></tr></table>
+` : "");
+  }
+  function festSignoff(tag, t) {
+    const org = t.funding ? "SME Funding" : "SME South Africa";
+    return `<!-- Christmas (2026 CI): sign-off -->
+<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:32px 0 0 0;border-radius:16px;border-collapse:separate;overflow:hidden;"><tr><td bgcolor="${NAVY}" align="center" style="background:${NAVY};background-image:${HERO};padding:28px 28px 26px 28px;text-align:center;border-radius:16px 16px 0 0;">
+<p style="margin:0 0 10px 0;font-family:${J};font-size:14px;line-height:14px;letter-spacing:8px;color:#FFFFFF;">&#10022; &#10022; &#10022;</p>
+<h3 style="margin:0 0 10px 0;font-family:${J};font-size:22px;line-height:1.25;font-weight:800;letter-spacing:-0.3px;color:#FFFFFF;">${esc(tag || "Season’s Greetings")}</h3>
+<p style="margin:0;font-family:${I};font-size:14px;line-height:1.6;color:rgba(255,255,255,0.75);">From all of us at ${org}: thank you for building with us this year. Rest well, and we&rsquo;ll see you in the new year.</p>
+</td></tr><tr><td height="4" bgcolor="${t.rule}" style="height:4px;font-size:0;line-height:0;background:${t.rule};border-radius:0 0 16px 16px;">&nbsp;</td></tr></table>
+`;
+  }
+
   // ------------------------------------------------------------------ the five mailers
   const MAILERS = {
     t26tuesday: { label: "Tuesday Brief · 2026", rule: RED,
       // The Tuesday Brief has always opened "Hi 👋 Boss" (the house voice); the other four say "there".
       greet: 'Hi 👋 {{ subscriber.first_name | default: "Boss" }},',
-      mast: { series: "The Tuesday Brief", date: "27 Oct 2026", title: "Side hustles to start before the year ends", sub: "Turn a skill you already have into extra income, and the five-step checklist to launch it this week." },
+      mast: { series: "The Tuesday Brief", date: TODAY, title: "Side hustles to start before the year ends", sub: "Turn a skill you already have into extra income, and the five-step checklist to launch it this week." },
       reason: "You&rsquo;re receiving the Tuesday Brief because you subscribed to SME South Africa.", optdown: DIGEST,
       starter: () => [
         SEC.text({ paras: ["As the year draws to a close, many people are looking for ways to earn extra income and prepare financially for the months ahead. A side hustle can turn an existing talent, hobby or idea into an extra income stream, even with limited resources.",
@@ -291,8 +324,8 @@ ${right}
           rr: ["Turn a hobby into a side hustle", SITE + "/turn-a-hobby-into-a-side-hustle/"] }),
         SEC.webinar({ day: "29", when: "OCT &middot; THU", title: "Business Compliance Essentials", desc: "The legal and regulatory requirements your business must meet to operate with confidence. 11:00 to 12:00, online.", btn: "Register free &rarr;", url: "https://luma.com/wxyfi4ek" }),
         SEC.sponsored({ brand: "Amazon&#8203;.co&#8203;.za", title: 'Grow your business by selling on <span style="white-space:nowrap;">Amazon&#8203;.co&#8203;.za</span>',
-          body: "Amazon South Africa gives entrepreneurs a high-traffic channel where customers are already shopping. With Black Friday and the festive season close, it is the cheapest way to put your products in front of buyers ready to spend.",
-          steps: ["Register a professional seller account (R1/month until 31 March 2027).", "Fill in your details using your business documents.", "List your products and go live before Black Friday."],
+          body: "Amazon South Africa gives entrepreneurs a high-traffic channel where customers are already shopping. With the festive season here, it is the cheapest way to put your products in front of buyers ready to spend.",
+          steps: ["Register a professional seller account (R1/month until 31 March 2027).", "Fill in your details using your business documents.", "List your products and go live."],
           btn: "Explore selling on Amazon &rarr;", url: "https://sellercentral.amazon.co.za/welcome?ld=SOA_ZA_PR" }),
         SEC.checklist({ title: "Your 5-step side hustle launch checklist",
           dos: ["Pick one skill or product to start with.", "Work out costs and price with profit built in.", "Tell 10 people (WhatsApp status, groups, friends).", "Land your first customer and ask for feedback.", "Keep income and expense records from day one."],
@@ -330,7 +363,7 @@ ${right}
         ];
       } },
     t26thursday: { label: "Thursday Toolkit · 2026", rule: ORANGE,
-      mast: { series: "The Thursday Toolkit", date: "29 Oct 2026", title: "Are you charging enough?", sub: "Find the sales you need to cover your costs, price on value, and the tools that show you whether it&rsquo;s working." },
+      mast: { series: "The Thursday Toolkit", date: TODAY, title: "Are you charging enough?", sub: "Find the sales you need to cover your costs, price on value, and the tools that show you whether it&rsquo;s working." },
       reason: "You&rsquo;re receiving the Thursday Toolkit because you subscribed to SME South Africa.", optdown: DIGEST,
       starter: () => [
         SEC.text({ paras: ["The right price decides how much your business earns and whether it lasts. As the festive season approaches, customer demand, supplier costs and spending habits all shift, so now is the time to review what you charge."], last0: true }),
@@ -350,7 +383,7 @@ ${right}
         SEC.product({ title: "Inventory Finance", body: "Stock up for December without draining your cash flow.", btn: "Apply now &rarr;", url: SITE + "/sme-funding/inventory-finance/", from: "R10,000", to: "R5 million" }),
       ] },
     t26solutions: { label: "SME Solutions · deals (2026)", rule: RED,
-      mast: { series: "SME Solutions &middot; October deals", date: "Month-end", title: "The best business deals this month", sub: "Hand-picked offers from our solution partners, chosen to get you ready for the festive season while prices are good." },
+      mast: { series: "SME Solutions &middot; " + MONTH + " deals", date: "Month-end", title: "The best business deals this month", sub: "Hand-picked offers from our solution partners, chosen to get you ready for the festive season while prices are good." },
       reason: "You&rsquo;re receiving SME Solutions because you subscribed to partner offers from SME South Africa.", optdown: "Have a question about a deal? Hit reply, we&rsquo;ll help. &middot;",
       starter: () => [
         SEC.text({ paras: ["Every month we go through the offers our solution partners are running and pick the ones worth your money. October&rsquo;s list has one goal: get your business festive-ready while you still have time to set things up."], last0: true }),
@@ -418,7 +451,8 @@ ${right}
   const templates = {}, starters = {};
   Object.keys(MAILERS).forEach((k) => {
     const t = MAILERS[k];
-    templates[k] = { label: t.label, r26: true, typo: ctx.typo, mast: t.mast, top: () => top(t), bottom: () => bottom(t) };
+    templates[k] = { label: t.label, r26: true, typo: ctx.typo, mast: t.mast, top: () => top(t), bottom: () => bottom(t),
+      festive: { strip: (tag) => festStrip(tag), signoff: (tag) => festSignoff(tag, t) } };
     starters[k] = () => t.starter().join("\n");
   });
   return { templates, starters, sections: LIBRARY.map((x) => ({ key: x[0], label: x[1], html: x[2] })) };
