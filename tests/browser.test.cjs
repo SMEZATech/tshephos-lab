@@ -163,9 +163,11 @@ const expect = (name, cond, detail) => { if (cond) { pass++; console.log('  ok  
       setContentType('providers'); const pv = premDirKeys().join();
       const b = [{ name: 'Serv', primary: '#3d1152', secondary: '#e9e9ec', url: 'x' }, { name: 'SME South Africa', primary: '#9c1c1f', secondary: '#0a2c3d' }];
       const moved = migrateServ2026(b), again = migrateServ2026(b);
-      return { fp, fpPick, pv, moved, again, serv: b[0], sme: b[1], hiddenKept: !!(PREMIUM.findpros.dirs.a && PREMIUM.findpros.dirs.a.hidden) };
+      return { fp, fpPick, pv, moved, again, serv: b[0], sme: b[1], hiddenKept: !!(PREMIUM.findpros.dirs.a && PREMIUM.findpros.dirs.a.hidden), retiredKept: !!(PREMIUM.findpros.dirs.c && PREMIUM.providers.dirs.d) };
     });
-    expect('hidden marketplace designs stay out of the menu but stay in the registry', mp.fp === 'c,d' && mp.pv === 'a,d' && mp.fpPick === 'c' && mp.hiddenKept, mp);
+    // December 2026: every older direction is RETIRED (volt-auth.js RETIRED_BY_DEFAULT.dirs), so the menu
+    // shows only the two fresh ones per family; hidden and retired designs both stay in the registry.
+    expect('hidden and retired marketplace designs stay out of the menu but stay in the registry', mp.fp === 'e,f' && mp.pv === 'e,f' && mp.fpPick === 'e' && mp.hiddenKept && mp.retiredKept, mp);
     expect('the Serv kit moves to its 2026 colours once, keeping what it held', mp.moved && !mp.again && mp.serv.secondary === '#331354' && mp.serv.primary === '#752561' && mp.serv.highlight === '#f6ad55' && mp.serv.servPrev2026.secondary === '#e9e9ec' && mp.sme.primary === '#9c1c1f' && !mp.sme.highlight && !mp.sme.servPrev2026, mp);
     const boxes = await page.evaluate(() => { openBrandKit(); const c = [...document.querySelectorAll('#bk-designs input')]; return { n: c.length, checked: c.filter(i => i.checked).map(i => i.value) }; });
     expect('the Brand Kit editor lists every design, ticking only the ones curated for this brand', boxes.n === 15 && boxes.checked.join() === 'funding', boxes);

@@ -1606,7 +1606,18 @@
   // release instead of waiting for someone to click through Admin. Bring one back after a couple of months by
   // deleting it from this list, or any time from Admin, Studio designs (an explicit "live" there wins over
   // this list). 2026-12: Arch joined Navy and Spotlight; the other five Creative looks rest.
-  var RETIRED_BY_DEFAULT = { themes: { classic: 1, cinematic: 1, modern: 1, editorial: 1, bold: 1 } };
+  // `dirs` does the same for the premium families' directions ("family.dir"; studio.html premDirKeys).
+  // 2026-12-08: every direction older than the December 2026 designs (studio-engine.js section F3) rests,
+  // two new ones per family replace them. Bring one back by deleting its key here.
+  var RETIRED_DIRS_2026_12 = {
+    funding: "abce", solutions: "abc", newsletter: "abc", providers: "abcd", findpros: "abcd", feature: "abcd",
+    founder: "abc", contributor: "ab", roundup: "abc", podcast: "abc", merch: "abc", hub: "abc", glossary: "abc",
+    webinar: "abcdef", resources: "abc"
+  };
+  var RETIRED_BY_DEFAULT = { themes: { classic: 1, cinematic: 1, modern: 1, editorial: 1, bold: 1 }, dirs: {} };
+  Object.keys(RETIRED_DIRS_2026_12).forEach(function (fam) {
+    RETIRED_DIRS_2026_12[fam].split("").forEach(function (d) { RETIRED_BY_DEFAULT.dirs[fam + "." + d] = 1; });
+  });
   window.voltRetiredDefaults = RETIRED_BY_DEFAULT;
   function retired(group, key) {
     // The Festive look is SEASONAL: outside the dates (or with the owner's Christmas switch off) it rests,

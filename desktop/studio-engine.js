@@ -1684,6 +1684,3768 @@ function festiveApply(r, msg) {
     if (!(msg && msg.trace)) r.trace = null;
 }
 
+// ============ F3. FRESH DESIGNS — December 2026 ============
+// Two new directions per premium family (30 in all), approved by Joel on 2026-12-08 from rendered mockups
+// (volt-desktop/review/fresh-2026-12/, outside both repos). They replace every direction older than a month,
+// which studio.html now hides through volt-auth.js RETIRED_BY_DEFAULT.dirs (hidden, never deleted: their
+// code below and above is untouched, and the owner can bring one back in Admin).
+//
+// HOW THEY ARE WIRED: each design registers FRESH['<family>.<dir>'] = function (r, v, a). drawPremium()
+// (square, portrait, story) and drawLandscape() (1200x628) both call it FIRST, after pGeom() has set the
+// geometry, so one function lays out every size; a design with a separate wide layout branches on
+// r.w > r.h * 1.2. They are built on the mp* toolkit (section above) and take every colour from the Brand
+// Kit (mpPal / PC / pSolid / mpReadable), so another brand renders legibly. Helpers carry a per-family prefix
+// (fzFund_, fzNews_, ...) because they share this worker scope. Season-neutral by design: Christmas comes
+// from the festive layer (F2) on top, so in January they are still fresh.
+var FRESH = {};
+
+// ---- funding ---------------------------------------------------------------------------------------------
+// ===================== FUNDING — fresh directions, December 2026 =====================
+//   funding.f  The Approval Card  — the offer drawn as an approval notification on the dark hero:
+//                                   sender row, status chip with a tick, the amount as the hero
+//                                   line, a short terms table; a second card peeks out behind it.
+//   funding.g  The Question       — type-led: one huge serif question on a flat brand surface with
+//                                   an oversized brand-colour question mark bleeding off the edge,
+//                                   a rule, a one-line answer, one button.
+// Every colour comes from mpPal()/PC so another Brand Kit still renders legibly.
+
+// "Label|Value" terms rows (b1..b3), blanks dropped.
+function fzFund_rows(v, n) {
+    return [v.b1, v.b2, v.b3].filter(s => String(s || '').trim()).slice(0, n).map(s => {
+        const p = String(s).split('|');
+        return { k: p[0].trim(), v: (p[1] || '').trim() };
+    });
+}
+
+// The approval card. Measures (draw === false) or draws; returns its height (ghost card excluded).
+function fzFund_card(r, v, P, x, y, w, s, o, draw) {
+    const white = '#ffffff', ip = Math.round(48 * s), iw = w - ip * 2;
+    const ink = mpReadable(P.ink, white, 7), muted = mpReadable(P.muted, white, 4.5);
+    const tint = mpMix(white, P.plum, 0.08), chipInk = mpReadable(P.plum, tint, 4.5);
+    const rule = mpMix(white, P.deep, 0.12);
+    const rows = fzFund_rows(v, o.rows);
+    const ic = Math.round(60 * s);
+    const sendZ = Math.round(27 * s), kZ = Math.round(23 * s);
+    const chipZ = Math.round(23 * s), chipH = Math.round(chipZ * 2.3);
+    const ebZ = Math.round(25 * s), hasEb = !!String(v.eyebrow || '').trim();
+    const bigMax = Math.round(136 * s);
+    const bf = mpHeadMeasure(r, v.big, iw, Math.round(bigMax * 1.02), bigMax, 40, 1.0);
+    const subZ = Math.round(28 * s);
+    const subH = o.sub ? mpBody(r, v.sub, 0, 0, iw, subZ, muted, 3, '400', false) : 0;
+    const rowZ = Math.round(27 * s), rowH = Math.round(rowZ * 2.5);
+    const gA = Math.round(32 * s), gB = Math.round(30 * s), gE = Math.round(12 * s), gS = Math.round(18 * s), gR = Math.round(30 * s);
+    const h = ip + ic + gA + chipH + gB + (hasEb ? ebZ + gE : 0) + bf.totalH + (subH ? gS + subH : 0) + (rows.length ? gR + rows.length * rowH : 0) + Math.round(ip * 0.75);
+    if (draw === false) return h;
+
+    // the card itself, lifted off the hero
+    const c = r.ctx, rad = Math.round(40 * s);
+    c.save(); c.shadowColor = 'rgba(0,0,0,0.34)'; c.shadowBlur = Math.round(60 * s); c.shadowOffsetY = Math.round(24 * s);
+    r.fillRoundRect(x, y, w, h, rad, white); c.restore();
+    let yy = y + ip;
+    const xx = x + ip;
+    // sender row: app icon, sender + kicker, "now"
+    r.fillRoundRect(xx, yy, ic, ic, Math.round(ic * 0.26), P.deep);
+    r.drawIconPath('M3 10l9-6 9 6M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20.5h18', xx + ic * 0.2, yy + ic * 0.18, ic * 0.6, '#ffffff', 2.2);
+    const tx = xx + ic + Math.round(20 * s), tw = iw - ic - Math.round(20 * s);
+    const nowZ = kZ, nowW = r.textWidth('now', { family: 'Roboto', weight: '400', size: nowZ });
+    const twoLine = String(v.cardk || '').trim();
+    const sy = yy + (ic - (sendZ + (twoLine ? kZ * 1.25 + 4 : 0))) / 2;
+    r.drawLines([String(v.from || '').trim()].filter(Boolean), { family: 'Roboto', weight: '700', size: sendZ }, tx, sy, tw - nowW - 16, { color: ink });
+    if (twoLine) r.drawLines([twoLine], { family: 'Roboto', weight: '400', size: kZ }, tx, sy + sendZ + 4, tw - nowW - 16, { color: muted });
+    r.drawLines(['now'], { family: 'Roboto', weight: '400', size: nowZ }, tx, sy + 2, tw, { color: muted, align: 'right' });
+    yy += ic + gA;
+    // status chip with a tick
+    const st = String(v.pill || '').trim();
+    if (st) {
+        let z = chipZ, f = { family: 'Roboto', weight: '700', size: z };
+        const d = Math.round(chipH * 0.64), padL = Math.round((chipH - d) / 2), gap = Math.round(14 * s), padR = Math.round(24 * s);
+        let tw2 = r.textWidth(st, f);
+        if (padL + d + gap + tw2 + padR > iw) { z = Math.max(14, Math.floor(z * (iw - padL - d - gap - padR) / tw2)); f = { family: 'Roboto', weight: '700', size: z }; tw2 = r.textWidth(st, f); }
+        r.fillRoundRect(xx, yy, padL + d + gap + tw2 + padR, chipH, chipH / 2, tint);
+        r.fillRoundRect(xx + padL, yy + padL, d, d, d / 2, P.plum);
+        r.drawIconPath('M5 12.5l4.5 4.5L19 7.5', xx + padL + d * 0.2, yy + padL + d * 0.2, d * 0.6, '#ffffff', 3);
+        r.drawLines([st], f, xx + padL + d + gap, yy + (chipH - z) / 2 + 1, iw, { color: chipInk });
+    }
+    yy += chipH + gB;
+    if (hasEb) { mpEyebrow(r, v.eyebrow, xx, yy, iw, muted, ebZ); yy += ebZ + gE; }
+    mpHead(r, v.big, xx, yy, iw, bf.totalH + 2, ink, bf.size, bf.size, 1.0); yy += bf.totalH;
+    if (subH) { yy += gS; mpBody(r, v.sub, xx, yy, iw, subZ, muted, 3); yy += subH; }
+    if (rows.length) {
+        yy += gR;
+        rows.forEach((row) => {
+            r.strokeLine(xx, yy, xx + iw, yy, rule, 2);
+            const ty = yy + (rowH - rowZ) / 2 + 1;
+            const vf = { family: 'Roboto', weight: '700', size: rowZ }, kf = { family: 'Roboto', weight: '400', size: rowZ };
+            const vw = Math.min(iw * 0.5, r.textWidth(row.v, vf));
+            r.drawLines([row.k], kf, xx, ty, iw - vw - 24, { color: muted });
+            if (row.v) r.drawLines([row.v], vf, xx + iw - vw, ty, vw, { color: ink, align: 'right' });
+            yy += rowH;
+        });
+    }
+    return h;
+}
+
+// The card plus the ghost card peeking out beneath it (the "stack" of notifications).
+function fzFund_stack(r, v, P, x, y, w, s, o) {
+    const h = fzFund_card(r, v, P, x, y, w, s, o, false), gh = Math.round(24 * s), inset = Math.round(38 * s);
+    r.fillRoundRect(x + inset, y + gh, w - inset * 2, h, Math.round(40 * s), 'rgba(255,255,255,0.26)');
+    fzFund_card(r, v, P, x, y, w, s, o, true);
+    return h + gh;
+}
+
+// Pick the largest card scale (and the most rows) that fits `room`.
+function fzFund_fit(r, v, P, w, room, sMax, sMin, extra) {
+    const opts = [{ rows: 3, sub: true }, { rows: 2, sub: true }, { rows: 3, sub: false }, { rows: 2, sub: false }, { rows: 1, sub: false }, { rows: 0, sub: false }];
+    for (const floor of [Math.min(0.9, sMax), sMin]) {
+        for (const o of opts) {
+            for (let s = sMax; s >= floor - 1e-6; s -= 0.03) {
+                const h = fzFund_card(r, v, P, 0, 0, w, s, o, false) + Math.round(24 * s);
+                if (h + extra <= room) return { s, o, h };
+            }
+        }
+    }
+    return { s: sMin, o: { rows: 0, sub: false }, h: fzFund_card(r, v, P, 0, 0, w, sMin, { rows: 0, sub: false }, false) + Math.round(24 * sMin) };
+}
+
+FRESH['funding.f'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzFund_fWide(r, v, a, P);
+    mpHero(r, P, { x: 0, y: H });
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    mpLogo(r, a, false, pad, top - 6, 56);
+    const y0 = top + 56 + pV(56), room = fy - pV(52) - y0, G = mpGrow();
+    const hasHead = !!String(v.head || '').trim();
+    const hMax = Math.round(pT(84) * G);
+    const hf = hasHead ? mpHeadMeasure(r, v.head, iW, Math.round(hMax * 2.1), hMax, 44) : { totalH: 0, size: 0 };
+    const headH = hasHead ? hf.totalH + pV(40) : 0;
+    const fit = fzFund_fit(r, v, P, iW, room, 1.22 * G, 0.8, headH);
+    let y = y0 + Math.max(0, (room - headH - fit.h) * 0.5);
+    if (hasHead) { mpHead(r, v.head, pad, y, iW, hf.totalH + 2, P.onDark, hf.size, hf.size); y += headH; }
+    fzFund_stack(r, v, P, pad, y, iW, fit.s, fit.o);
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaDark, P.onDarkSub, 'Check Eligibility');
+};
+function fzFund_fWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 64, colW = Math.round(W * 0.38);
+    mpHero(r, P, { x: 0, y: H });
+    mpLogo(r, a, false, pad, pad - 8, 46);
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    let y = pad + 46 + 40;
+    const subH = mpBody(r, v.sub, 0, 0, colW, 22, P.onDarkSub, 4, '400', false);
+    const hf = mpHeadMeasure(r, v.head, colW, Math.max(70, fy - 34 - y - subH - 20), 64, 30);
+    const block = hf.totalH + 20 + subH;
+    y += Math.max(0, (fy - 34 - y - block) * 0.5);
+    mpHead(r, v.head, pad, y, colW, hf.totalH + 2, P.onDark, hf.size, hf.size); y += hf.totalH + 20;
+    mpBody(r, v.sub, pad, y, colW, 22, P.onDarkSub, 4);
+    mpFooter(r, Object.assign({}, v, { url: '' }), pad, fy, colW, btnSize, P.ctaDark, P.onDarkSub, 'Check Eligibility');
+    // the card on the right, the site under it
+    const cx = pad + colW + 56, cw = W - pad - cx, cTop = 104, room = H - cTop - 44 - 30;
+    const fit = fzFund_fit(r, { ...v, sub: '' }, P, cw, room, 0.8, 0.6, 0);
+    const cy = cTop + Math.max(0, (room - fit.h) * 0.5);
+    fzFund_stack(r, { ...v, sub: '' }, P, cx, cy, cw, fit.s, { rows: fit.o.rows, sub: false });
+    if (String(v.url || '').trim()) r.drawLines([String(v.url)], { family: 'Roboto', weight: '500', size: 19 }, cx, H - 44 - 19, cw, { color: P.onDarkSub, align: 'right' });
+}
+
+// ---- funding.g — THE QUESTION ----------------------------------------------------------------
+// Newsreader for the question: a serif, sentence case, reads as a voice rather than a banner —
+// the opposite register to the Oswald pain-point hook (funding.b).
+function fzFund_serif(r, text, w, maxH, max, min, lh) {
+    const f = { family: 'Newsreader', weight: '600' };
+    const words = String(text || '').split(/\s+/).filter(Boolean);
+    const widest = Math.max(1, ...words.map(t => r.textWidth(t, { ...f, size: 100 })));
+    const cap = Math.max(24, Math.min(max, Math.floor(100 * w * 0.95 / widest)));
+    return r.fitFontSize(String(text || ''), f, w, maxH, lh, { max: cap, min: Math.min(min, cap) });
+}
+// The oversized question mark: art, not copy — drawn straight onto the canvas (it stays in the
+// Freeform plate). inkH = the height of the glyph's ink; it is placed by its ink box.
+function fzFund_glyph(r, P, inkH, inkRight, inkCy) {
+    const c = r.ctx, col = pContrast(P.plum, P.deep) >= 1.25 ? P.plum : mpMix(P.deep, '#ffffff', 0.14);
+    c.save();
+    c.font = '700 100px "Newsreader", serif'; c.textBaseline = 'alphabetic';
+    const m = c.measureText('?');
+    const k = inkH / Math.max(1, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
+    c.font = '700 ' + Math.round(100 * k) + 'px "Newsreader", serif';
+    const m2 = c.measureText('?');
+    const inkW = m2.actualBoundingBoxLeft + m2.actualBoundingBoxRight;
+    const x = inkRight - inkW + m2.actualBoundingBoxLeft;
+    const by = inkCy - (m2.actualBoundingBoxAscent + m2.actualBoundingBoxDescent) / 2 + m2.actualBoundingBoxAscent;
+    c.fillStyle = col; c.fillText('?', x, by);
+    c.restore();
+    return inkW;
+}
+
+FRESH['funding.g'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzFund_gWide(r, v, a, P);
+    r.fillBg(P.deep);
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    const inkH = Math.round((H - pSafeT() - pSafeB()) * 0.78);
+    fzFund_glyph(r, P, inkH, W + Math.round(inkH * 0.14), pSafeT() + (H - pSafeT() - pSafeB()) * 0.44);
+    mpLogo(r, a, false, pad, top - 6, 56);
+    const y0 = top + 56 + pV(64), room = fy - pV(64) - y0, G = mpGrow();
+    const eb = pT(26), sz = Math.round(pT(36) * G);
+    const subW = Math.round(iW * 0.66), sub = mpBody(r, v.sub, 0, 0, subW, sz, P.onDarkSub, 5, '400', false);
+    const fixed = eb + pV(34) + pV(44) + pV(8) + pV(40) + sub;
+    const hf = fzFund_serif(r, v.head, iW, Math.max(pV(160), room - fixed), Math.round(pT(150) * G), 56, 1.04);
+    const stack = fixed + hf.totalH;
+    let y = y0 + Math.max(0, (room - stack) * 0.5);
+    mpEyebrow(r, v.pill, pad, y, iW, P.onDarkSub, eb); y += eb + pV(34);
+    r.as('headline', () => r.drawLines(hf.lines, { family: 'Newsreader', weight: '600', size: hf.size }, pad, y, iW, { color: P.onDark, lineHeight: 1.04 }));
+    y += hf.totalH + pV(44);
+    r.rect(pad, y, pV(120), pV(8), mpReadable(P.plum, P.deep, 1.35) === P.plum ? P.plum : P.onDarkSub);
+    y += pV(8) + pV(40);
+    mpBody(r, v.sub, pad, y, subW, sz, P.onDarkSub, 5);
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaDark, P.onDarkSub, 'Get Matched Today');
+};
+function fzFund_gWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 64, colW = Math.round(W * 0.62);
+    r.fillBg(P.deep);
+    fzFund_glyph(r, P, Math.round(H * 0.84), W - 56, H * 0.47);
+    mpLogo(r, a, false, pad, pad - 8, 46);
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    let y = pad + 46 + 34;
+    const eb = 19, sub = mpBody(r, v.sub, 0, 0, colW, 22, P.onDarkSub, 2, '400', false);
+    const room = fy - 34 - y;
+    const fixed = eb + 18 + 22 + 6 + 20 + sub;
+    const hf = fzFund_serif(r, v.head, colW, Math.max(70, room - fixed), 76, 34, 1.04);
+    y += Math.max(0, (room - fixed - hf.totalH) * 0.5);
+    mpEyebrow(r, v.pill, pad, y, colW, P.onDarkSub, eb); y += eb + 18;
+    r.as('headline', () => r.drawLines(hf.lines, { family: 'Newsreader', weight: '600', size: hf.size }, pad, y, colW, { color: P.onDark, lineHeight: 1.04 }));
+    y += hf.totalH + 22;
+    r.rect(pad, y, 90, 6, P.plum); y += 6 + 20;
+    mpBody(r, v.sub, pad, y, colW, 22, P.onDarkSub, 2);
+    mpFooter(r, v, pad, fy, colW, btnSize, P.ctaDark, P.onDarkSub, 'Get Matched Today');
+}
+
+// ---- newsletter ------------------------------------------------------------------------------------------
+// ===================== NEWSLETTER — fresh directions, December 2026 =====================
+//   newsletter.d  The Inbox     — on the dark hero, an inbox window of quiet placeholder rows with
+//                                 the newsletter as the one lifted, unread message (sender, subject,
+//                                 preview, unread dot); headline above, subscribe button below.
+//   newsletter.e  The Masthead  — a newspaper front page on paper: thick rule, serif nameplate,
+//                                 dateline between rules, two teaser columns split by a hairline
+//                                 (three on Story), and a brand-dark subscription strip at the foot.
+// Every colour comes from mpPal()/PC so another Brand Kit still renders legibly.
+
+function fzNews_fit(r, text, font, w, maxH, max, min, lh) {
+    const words = String(text || '').split(/\s+/).filter(Boolean);
+    const widest = Math.max(1, ...words.map(t => r.textWidth(t, { ...font, size: 100 })));
+    const cap = Math.max(14, Math.min(max, Math.floor(100 * w * 0.95 / widest)));
+    return r.fitFontSize(String(text || ''), font, w, maxH, lh, { max: cap, min: Math.min(min, cap) });
+}
+
+// ---- newsletter.d — THE INBOX ------------------------------------------------------------------
+// A placeholder message row: avatar + two bars + a time stub. Shapes only, so the one real message
+// is the only thing to read.
+function fzNews_skel(r, P, x, y, w, h, s) {
+    const white = '#ffffff', a = mpMix(white, P.deep, 0.08), b = mpMix(white, P.deep, 0.055);
+    const ip = Math.round(30 * s), d = Math.round(50 * s), tx = x + ip + d + Math.round(22 * s);
+    const c = r.ctx; c.save(); c.fillStyle = a; c.beginPath(); c.arc(x + ip + d / 2, y + h / 2, d / 2, 0, Math.PI * 2); c.fill(); c.restore();
+    const bh = Math.round(13 * s), tw = x + w - ip - tx;
+    r.fillRoundRect(tx, y + h / 2 - bh - Math.round(7 * s), tw * 0.36, bh, bh / 2, a);
+    r.fillRoundRect(tx, y + h / 2 + Math.round(7 * s), tw * 0.78, bh, bh / 2, b);
+    r.fillRoundRect(x + w - ip - tw * 0.09, y + h / 2 - bh - Math.round(7 * s), tw * 0.09, bh, bh / 2, b);
+}
+// The inbox window. Returns its height; draws when draw !== false.
+function fzNews_inbox(r, v, P, x, y, w, s, nAfter, draw) {
+    const white = '#ffffff', ink = mpReadable(P.ink, white, 7), muted = mpReadable(P.muted, white, 4.5);
+    const accent = mpReadable(P.plum, white, 4.5), rule = mpMix(white, P.deep, 0.1);
+    const hh = Math.round(92 * s), sk = Math.round(104 * s), ov = Math.round(Math.min(26 * s, w * 0.03));
+    // the highlighted message, measured
+    const hp = Math.round(30 * s), d = Math.round(66 * s), hx = x - ov, hw = w + ov * 2;
+    const tx = hx + hp + d + Math.round(24 * s), tw = hx + hw - hp - tx;
+    const sZ = Math.round(26 * s), tZ = Math.round(22 * s), jZ = Math.round(30 * s), pZ = Math.round(24 * s);
+    const subj = r.wrap(String(v.subject || ''), { family: 'Roboto', weight: '700', size: jZ }, tw).slice(0, 2);
+    const prev = r.wrap(String(v.preview || ''), { family: 'Roboto', weight: '400', size: pZ }, tw).slice(0, 2);
+    const g1 = Math.round(10 * s), g2 = Math.round(8 * s);
+    const textH = sZ * 1.2 + g1 + subj.length * jZ * 1.25 + (prev.length ? g2 + prev.length * pZ * 1.4 : 0);
+    const mh = Math.round(Math.max(d, textH) + hp * 2);
+    const h = hh + sk + mh + nAfter * sk + Math.round((nAfter ? 10 : 36) * s);
+    if (draw === false) return h;
+    const c = r.ctx, rad = Math.round(34 * s);
+    c.save(); c.shadowColor = 'rgba(0,0,0,0.30)'; c.shadowBlur = Math.round(50 * s); c.shadowOffsetY = Math.round(20 * s);
+    r.fillRoundRect(x, y, w, h, rad, white); c.restore();
+    // header: "Inbox", a count chip, three window dots on the right
+    const ip = Math.round(32 * s), iz = Math.round(30 * s);
+    r.drawLines(['Inbox'], { family: 'Roboto', weight: '700', size: iz }, x + ip, y + (hh - iz) / 2, w, { color: ink });
+    const cz = Math.round(19 * s), cf = { family: 'Roboto', weight: '700', size: cz }, ct = '1 new';
+    const cw = r.textWidth(ct, cf) + Math.round(26 * s), ch = Math.round(cz * 1.9), cx0 = x + ip + r.textWidth('Inbox', { family: 'Roboto', weight: '700', size: iz }) + Math.round(16 * s);
+    const tint = mpMix(white, P.plum, 0.09);
+    r.fillRoundRect(cx0, y + (hh - ch) / 2, cw, ch, ch / 2, tint);
+    r.drawLines([ct], cf, cx0, y + (hh - cz) / 2 + 1, cw, { color: mpReadable(P.plum, tint, 4.5), align: 'center' });
+    const dot = Math.round(12 * s);
+    for (let i = 0; i < 3; i++) r.fillRoundRect(x + w - ip - dot - i * dot * 1.9, y + (hh - dot) / 2, dot, dot, dot / 2, rule);
+    r.strokeLine(x, y + hh, x + w, y + hh, rule, 2);
+    let yy = y + hh;
+    fzNews_skel(r, P, x, yy, w, sk, s); yy += sk;
+    // the message, lifted out of the list
+    const my = yy;
+    c.save(); c.shadowColor = 'rgba(0,0,0,0.22)'; c.shadowBlur = Math.round(36 * s); c.shadowOffsetY = Math.round(12 * s);
+    r.fillRoundRect(hx, my, hw, mh, Math.round(22 * s), white); c.restore();
+    r.fillRoundRect(hx, my, Math.round(9 * s), mh, { tl: Math.round(22 * s), bl: Math.round(22 * s), tr: 0, br: 0 }, P.plum);
+    const ay = my + (mh - d) / 2;
+    r.fillRoundRect(hx + hp, ay, d, d, d / 2, P.deep);
+    const L = (String(v.sender || 'S').match(/[A-Za-z0-9]/) || ['S'])[0].toUpperCase();
+    r.drawLines([L], { family: 'Oswald', weight: '700', size: Math.round(d * 0.5) }, hx + hp, ay + d * 0.24, d, { color: pInk(P.deep), align: 'center' });
+    let ty = my + (mh - textH) / 2;
+    const tf = { family: 'Roboto', weight: '700', size: tZ }, tm = String(v.time || '').trim();
+    const tmW = tm ? r.textWidth(tm, tf) : 0, ud = Math.round(13 * s);
+    if (tm) r.drawLines([tm], tf, tx, ty + (sZ * 1.2 - tZ) / 2, tw, { color: accent, align: 'right' });
+    r.fillRoundRect(tx + tw - tmW - (tm ? Math.round(12 * s) : 0) - ud, ty + (sZ * 1.2 - ud) / 2, ud, ud, ud / 2, P.plum);
+    r.drawLines([String(v.sender || '')], { family: 'Roboto', weight: '700', size: sZ }, tx, ty, tw - tmW - ud - Math.round(30 * s), { color: ink });
+    ty += sZ * 1.2 + g1;
+    r.drawLines(subj, { family: 'Roboto', weight: '700', size: jZ }, tx, ty, tw, { color: ink, lineHeight: 1.25 }); ty += subj.length * jZ * 1.25;
+    if (prev.length) { ty += g2; r.drawLines(prev, { family: 'Roboto', weight: '400', size: pZ }, tx, ty, tw, { color: muted, lineHeight: 1.4 }); }
+    yy = my + mh;
+    for (let i = 0; i < nAfter; i++) { if (i) r.strokeLine(x + ip, yy, x + w - ip, yy, rule, 2); fzNews_skel(r, P, x, yy, w, sk, s); yy += sk; }
+    return h;
+}
+function fzNews_inboxFit(r, v, P, w, room, sMax, sMin, maxAfter) {
+    for (const floor of [Math.min(0.9, sMax), sMin]) {
+        for (let n = maxAfter; n >= 0; n--) {
+            for (let s = sMax; s >= floor - 1e-6; s -= 0.03) {
+                const h = fzNews_inbox(r, v, P, 0, 0, w, s, n, false);
+                if (h <= room) return { s, n, h };
+            }
+        }
+    }
+    return { s: sMin, n: 0, h: fzNews_inbox(r, v, P, 0, 0, w, sMin, 0, false) };
+}
+
+FRESH['newsletter.d'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzNews_dWide(r, v, a, P);
+    mpHero(r, P, { x: W, y: H });
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    mpLogo(r, a, false, pad, top - 6, 56);
+    const y0 = top + 56 + pV(56), room = fy - pV(56) - y0, G = mpGrow();
+    const eb = pT(24), hMax = Math.round(pT(92) * G);
+    const hf = mpHeadMeasure(r, v.head, iW, Math.round(hMax * 2.1), hMax, 44);
+    const textH = eb + pV(22) + hf.totalH + pV(48);
+    const fit = fzNews_inboxFit(r, v, P, iW, room - textH, 1.25 * G, 0.75, 3);
+    let y = y0 + Math.max(0, (room - textH - fit.h) * 0.5);
+    mpEyebrow(r, v.eyebrow, pad, y, iW, P.onDarkSub, eb); y += eb + pV(22);
+    mpHead(r, v.head, pad, y, iW, hf.totalH + 2, P.onDark, hf.size, hf.size); y += hf.totalH + pV(48);
+    fzNews_inbox(r, v, P, pad, y, iW, fit.s, fit.n);
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaDark, P.onDarkSub, 'Subscribe Free');
+};
+function fzNews_dWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 64, colW = Math.round(W * 0.38);
+    mpHero(r, P, { x: W, y: H });
+    mpLogo(r, a, false, pad, pad - 8, 46);
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    let y = pad + 46 + 40;
+    const eb = 17, room = fy - 34 - y;
+    const ebL = r.wrap(String(v.eyebrow || '').toUpperCase(), { family: 'Oswald', weight: '500', size: eb }, colW).length;
+    const hf = mpHeadMeasure(r, v.head, colW, Math.max(70, room - eb * ebL * 1.3 - 18), 64, 30);
+    y += Math.max(0, (room - eb * ebL * 1.3 - 18 - hf.totalH) * 0.5);
+    mpTrack(r, Math.round(eb * 0.14), () => r.drawLines(r.wrap(String(v.eyebrow || '').toUpperCase(), { family: 'Oswald', weight: '500', size: eb }, colW), { family: 'Oswald', weight: '500', size: eb }, pad, y, colW, { color: P.onDarkSub, lineHeight: 1.3 }));
+    y += eb * ebL * 1.3 + 18;
+    mpHead(r, v.head, pad, y, colW, hf.totalH + 2, P.onDark, hf.size, hf.size);
+    mpFooter(r, Object.assign({}, v, { url: '' }), pad, fy, colW, btnSize, P.ctaDark, P.onDarkSub, 'Subscribe Free');
+    const ix = pad + colW + 70, iw = W - pad - ix - 14, iTop = 100, room2 = H - iTop - 40 - 26;
+    const fit = fzNews_inboxFit(r, v, P, iw, room2, 0.8, 0.55, 2);
+    fzNews_inbox(r, v, P, ix, iTop + Math.max(0, (room2 - fit.h) * 0.5), iw, fit.s, fit.n);
+    if (String(v.url || '').trim()) r.drawLines([String(v.url)], { family: 'Roboto', weight: '500', size: 19 }, ix, H - 40 - 19, iw, { color: P.onDarkSub, align: 'right' });
+}
+
+// ---- newsletter.e — THE MASTHEAD ---------------------------------------------------------------
+const fzNews_SERIF = { family: 'Newsreader', weight: '600' };
+// The nameplate is ONE line, sized to the width (a masthead never wraps); only a name too long to
+// sit on one line at 40px is allowed to break.
+function fzNews_plate(r, text, w, max) {
+    const t = String(text || '').trim(), f = { family: 'Newsreader', weight: '700' };
+    const z = Math.min(max, Math.floor(100 * w * 0.97 / Math.max(1, r.textWidth(t, { ...f, size: 100 }))));
+    if (z >= 40) return { size: z, lines: [t], totalH: z };
+    return fzNews_fit(r, t, f, w, max * 2.1, max, 30, 1.0);
+}
+function fzNews_teasers(v, n) {
+    return [v.i1, v.i2, v.i3].filter(s => String(s || '').trim()).slice(0, n).map(s => {
+        const p = String(s).split('|');
+        return { k: p[0].trim(), h: (p[1] || '').trim() };
+    });
+}
+// One teaser: kicker over a serif headline. Returns its height.
+function fzNews_teaser(r, P, t, x, y, w, kz, tz, draw) {
+    const lines = r.wrap(t.h, { ...fzNews_SERIF, size: tz }, w).slice(0, 4);
+    const h = kz + Math.round(kz * 0.7) + lines.length * tz * 1.14;
+    if (draw === false) return h;
+    if (t.k) mpEyebrow(r, t.k, x, y, w, P.accLight, kz);
+    r.drawLines(lines, { ...fzNews_SERIF, size: tz }, x, y + kz + Math.round(kz * 0.7), w, { color: P.ink, lineHeight: 1.14 });
+    return h;
+}
+// Dateline: thin rule, issue left · date right, then a double rule.
+function fzNews_dateline(r, P, v, x, y, w, z, draw) {
+    const g = Math.round(z * 0.7), h = 2 + g + z + g + 2 + 5 + 6;
+    if (draw === false) return h;
+    r.rect(x, y, w, 2, P.ink);
+    const f = { family: 'Roboto', weight: '500', size: z };
+    const L = String(v.issue || '').toUpperCase(), R = String(v.date || '').toUpperCase();
+    mpTrack(r, Math.round(z * 0.12), () => {
+        if (L) r.drawLines([L], f, x, y + 2 + g, w * 0.48, { color: P.muted });
+        if (R) r.drawLines([R], f, x + w * 0.5, y + 2 + g, w * 0.5, { color: P.muted, align: 'right' });
+    });
+    r.rect(x, y + 2 + g + z + g, w, 2, P.ink);
+    r.rect(x, y + 2 + g + z + g + 2 + 5, w, 6, P.ink);
+    return h;
+}
+
+FRESH['newsletter.e'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzNews_eWide(r, v, a, P);
+    r.fillBg(P.paper);
+    const pad = pPad(), iW = W - pad * 2, top = pTop(), G = mpGrow();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    // the subscription strip: button + reader line on one row, or the line above the button when
+    // the two do not fit side by side (Story's larger button)
+    const meta = String(v.meta || '').trim(), mz = Math.round(btnSize * 0.82), mf = { family: 'Roboto', weight: '500', size: mz };
+    const bt = String(v.cta || 'Subscribe Free').replace(/\s*[→>]+\s*$/, '').toUpperCase();
+    const bw = Math.min(iW * 0.68, mpTrack(r, 1.5, () => r.textWidth(bt, { family: 'Oswald', weight: '700', size: btnSize })) + Math.round(btnSize * 1.15) * 2 + Math.round(btnSize * 0.9) + Math.round(btnSize * 0.45));
+    const metaAbove = meta && r.textWidth(meta, mf) > iW - bw - 30;
+    const bandTop = fy - pV(44) - (metaAbove ? Math.round(mz * 1.3) + pV(22) : 0);
+    r.rect(0, bandTop, W, H - bandTop, P.deep);
+    if (metaAbove) r.drawLines(r.wrap(meta, mf, iW).slice(0, 1), mf, pad, bandTop + pV(40), iW, { color: P.onDarkSub });
+    mpLogo(r, a, true, pad, top - 6, 56);
+    const y0 = top + 56 + pV(44), room = bandTop - pV(44) - y0;
+    // masthead block
+    const nf = fzNews_plate(r, v.name, iW, Math.round(pT(170) * G));
+    const eb = pT(22), dz = pT(21);
+    const mastH = 6 + pV(22) + nf.totalH + pV(16) + eb + pV(28) + fzNews_dateline(r, P, v, 0, 0, iW, dz, false);
+    // teasers: two columns, a third full-width one on Story when it fits
+    const gut = Math.round(iW * 0.07), colW = Math.round((iW - gut) / 2);
+    const items = fzNews_teasers(v, 3), two = items.slice(0, 2), kz = pT(22);
+    let tz = Math.round(pT(56) * G), third = items[2] || null;
+    const tH = () => Math.max(...two.map(t => fzNews_teaser(r, P, t, 0, 0, colW, kz, tz, false)), 0) + (third ? pV(40) + 2 + pV(36) + fzNews_teaser(r, P, items[2], 0, 0, iW, kz, Math.round(tz * 1.15), false) : 0);
+    // the third story runs full width under the columns only where it fits at a proper size
+    const tMin = Math.round(pT(40) * G);
+    while (tz > (third ? tMin : 28) && mastH + pV(48) + tH() > room) tz -= 2;
+    if (third && mastH + pV(48) + tH() > room) { third = null; tz = Math.round(pT(56) * G); while (tz > 28 && mastH + pV(48) + tH() > room) tz -= 2; }
+    const stack = mastH + pV(48) + tH();
+    let y = y0 + Math.max(0, (room - stack) * 0.5);
+    r.rect(pad, y, iW, 6, P.ink); y += 6 + pV(22);
+    r.as('headline', () => r.drawLines(nf.lines, { family: 'Newsreader', weight: '700', size: nf.size }, pad, y, iW, { color: P.ink, align: 'center', lineHeight: 1.0 }));
+    y += nf.totalH + pV(16);
+    mpEyebrow(r, v.eyebrow, pad, y, iW, P.muted, eb, 'center'); y += eb + pV(28);
+    y += fzNews_dateline(r, P, v, pad, y, iW, dz) + pV(48);
+    const colH = Math.max(...two.map(t => fzNews_teaser(r, P, t, 0, 0, colW, kz, tz, false)), 0);
+    two.forEach((t, i) => fzNews_teaser(r, P, t, pad + i * (colW + gut), y, colW, kz, tz));
+    if (two.length > 1) r.strokeLine(pad + colW + gut / 2, y, pad + colW + gut / 2, y + colH, P.line, 2);
+    y += colH;
+    if (third) {
+        y += pV(40); r.rect(pad, y, iW, 2, P.line); y += 2 + pV(36);
+        fzNews_teaser(r, P, items[2], pad, y, iW, kz, Math.round(tz * 1.15));
+    }
+    mpFooter(r, Object.assign({}, v, { url: metaAbove ? '' : (meta || v.url) }), pad, fy, iW, btnSize, P.ctaDark, P.onDarkSub, 'Subscribe Free');
+};
+function fzNews_eWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 56, iW = W - pad * 2;
+    r.fillBg(P.paper);
+    mpLogo(r, a, true, pad, 40, 40);
+    let y = 96;
+    r.rect(pad, y, iW, 5, P.ink); y += 5 + 14;
+    const nf = fzNews_plate(r, v.name, iW * 0.8, 84);
+    r.as('headline', () => r.drawLines(nf.lines, { family: 'Newsreader', weight: '700', size: nf.size }, pad, y, iW, { color: P.ink, align: 'center', lineHeight: 1.0 }));
+    y += nf.totalH + 10;
+    mpEyebrow(r, v.eyebrow, pad, y, iW, P.muted, 16, 'center'); y += 16 + 16;
+    y += fzNews_dateline(r, P, v, pad, y, iW, 16) + 26;
+    // three columns: two teasers and the subscription box
+    const gut = 40, boxW = Math.round(iW * 0.3), colW = Math.round((iW - boxW - gut * 2) / 2), bottom = H - 48;
+    const two = fzNews_teasers(v, 2), kz = 16;
+    let tz = 32;
+    while (tz > 20 && y + Math.max(...two.map(t => fzNews_teaser(r, P, t, 0, 0, colW, kz, tz, false)), 0) > bottom) tz -= 1;
+    const colH = Math.max(...two.map(t => fzNews_teaser(r, P, t, 0, 0, colW, kz, tz, false)), 0);
+    two.forEach((t, i) => fzNews_teaser(r, P, t, pad + i * (colW + gut), y, colW, kz, tz));
+    if (two.length > 1) r.strokeLine(pad + colW + gut / 2, y, pad + colW + gut / 2, y + colH, P.line, 2);
+    const bx = pad + iW - boxW, by = y, bh = bottom - y;
+    r.fillRoundRect(bx, by, boxW, bh, 16, P.deep);
+    const bp = 24, mz = 18;
+    const ml = r.wrap(String(v.meta || ''), { family: 'Roboto', weight: '500', size: mz }, boxW - bp * 2).slice(0, 3);
+    const btnSize = 20, btnH = Math.round(btnSize * 2.35);
+    const inner = ml.length * mz * 1.35 + (ml.length ? 16 : 0) + btnH;
+    let iy = by + Math.max(bp, (bh - inner) / 2);
+    if (ml.length) { r.drawLines(ml, { family: 'Roboto', weight: '500', size: mz }, bx + bp, iy, boxW - bp * 2, { color: P.onDarkSub, lineHeight: 1.35 }); iy += ml.length * mz * 1.35 + 16; }
+    mpButton(r, v.cta || 'Subscribe Free', bx + bp, iy, btnSize, P.ctaDark, { maxW: boxW - bp * 2 });
+}
+
+// ---- providers -------------------------------------------------------------------------------------------
+// ===================== PROVIDERS (Marketplace · Get providers) — fresh, December 2026 =====================
+//   providers.e  The Lead Alert  dark  — a lock-screen stack of incoming request notifications, one per
+//                                        service category, under the headline; the button underneath.
+//   providers.f  The Pin         light — a drawn street map with one big location pin (yours), radar
+//                                        rings around it, then a type-led headline and three proof lines.
+// Built on the mp* toolkit (mpPal / mpHead / mpPill / mpFooter …) so the Serv kit (highlight = gold)
+// and the SME kit (no highlight) both render legibly. All text colours are solid hex.
+
+// ---- shared bits ------------------------------------------------------------------------------------
+function fzProv_cta(P) {
+    // On the dark surface: the highlight when the kit has one, else the primary as a solid block
+    // (SME red on navy) with its own readable label — never a white slab.
+    return P.gold ? P.ctaDark : pSolid(P.deep, P.plum, '#ffffff');
+}
+function fzProv_shadow(r, color, blur, oy, fn) {
+    const c = r.ctx; c.save(); c.shadowColor = color; c.shadowBlur = blur; c.shadowOffsetY = oy;
+    try { fn(); } finally { c.restore(); }
+}
+function fzProv_bgDark(r, P, glow) {
+    const W = r.w, H = r.h;
+    r.linearGradient(0, 0, W, H, [[0, P.deep2], [1, P.deep]], 'bottom');
+    const g = glow || { x: W * 0.85, y: H * 0.55 };
+    r.radialGlow(g.x, g.y, Math.max(W, H) * 0.6, pRgba(P.plum, 0.38), pRgba(P.plum, 0));
+    if (P.gold) r.radialGlow(W, 0, Math.max(W, H) * 0.45, pRgba(P.gold, 0.14), pRgba(P.gold, 0));
+}
+// One line of text, shrunk (down to `min`) until it fits `w`; a last resort ellipsis after that.
+function fzProv_line(r, text, font, w, min) {
+    let t = String(text || '').trim(), size = font.size;
+    if (!t) return { text: '', font };
+    while (size > min && r.textWidth(t, Object.assign({}, font, { size })) > w) size--;
+    const f = Object.assign({}, font, { size });
+    if (r.textWidth(t, f) > w) { while (t.length > 1 && r.textWidth(t + '…', f) > w) t = t.slice(0, -1).trimEnd(); t += '…'; }
+    return { text: t, font: f };
+}
+
+// Balance a wrapped headline: the narrowest width that keeps the same size and line count, so a
+// lone last word ("FIND.") gets company instead of sitting on its own line.
+function fzProv_balance(r, text, w, hf) {
+    if (!hf || hf.lines.length < 2) return w;
+    let lo = w * 0.55, hi = w;
+    for (let i = 0; i < 12; i++) {
+        const mid = (lo + hi) / 2, t = mpHeadMeasure(r, text, mid, 99999, hf.size, hf.size);
+        if (t.size === hf.size && t.lines.length === hf.lines.length) hi = mid; else lo = mid;
+    }
+    return Math.ceil(hi) + 2;
+}
+
+// The same for a body line: narrowest width that keeps the line count, so no one-word last line.
+function fzProv_bodyW(r, text, w, size, weight) {
+    const f = { family: 'Roboto', weight: weight || '400', size }, n = r.wrap(String(text || ''), f, w).length;
+    if (n < 2) return w;
+    let lo = w * 0.5, hi = w;
+    for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (r.wrap(String(text), f, mid).length === n) hi = mid; else lo = mid; }
+    return Math.ceil(hi) + 2;
+}
+
+// ---- providers.e — THE LEAD ALERT -------------------------------------------------------------------
+const FZPROV_ICONS = [
+    'M6 3h12v18H6zM9 7h6M9 11h1.5M13.5 11H15M9 15h1.5M13.5 15H15',          // ledger / books
+    'M3 5h18v11H3zM8 20h8M12 16v4',                                       // screen / web
+    'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6', // sparkle / clean
+];
+function fzProv_alerts(v) {
+    return [[v.c1, v.d1], [v.c2, v.d2], [v.c3, v.d3]].map((p, i) => ({ cat: String(p[0] || '').trim(), desc: String(p[1] || '').trim(), icon: FZPROV_ICONS[i] })).filter(x => x.cat);
+}
+// One notification card. Returns nothing; everything inside scales off the card height.
+function fzProv_alert(r, it, x, y, w, h, P, label) {
+    const rad = Math.round(h * 0.2);
+    fzProv_shadow(r, 'rgba(0,0,0,0.32)', Math.round(h * 0.32), Math.round(h * 0.1), () => r.fillRoundRect(x, y, w, h, rad, '#ffffff'));
+    const px = Math.round(h * 0.17), s = Math.round(h * 0.5), iy = y + (h - s) / 2;
+    const tile = P.gold ? P.deep : P.plum;
+    r.fillRoundRect(x + px, iy, s, s, Math.round(s * 0.28), tile);
+    r.drawIconPath(it.icon, x + px + s * 0.2, iy + s * 0.2, s * 0.6, '#ffffff', 2);
+    const tx = x + px + s + Math.round(px * 0.85), tw = x + w - px - tx;
+    const ink = mpReadable(mpMix(P.deep, '#000000', 0.3), '#ffffff', 7), muted = mpReadable(mpMix(P.deep, '#8a8f98', 0.6), '#ffffff', 4.6);
+    const accent = mpReadable(P.gold ? P.deep : P.plum, '#ffffff', 4.5);
+    const ls = Math.max(13, Math.round(h * 0.135)), ts = Math.round(h * 0.235), ds = Math.round(h * 0.17);
+    // the stack, centred on the card: label, category, request
+    const gap1 = Math.round(h * 0.06), gap2 = Math.round(h * 0.05);
+    const tot = ls + gap1 + ts + (it.desc ? gap2 + ds : 0);
+    let ty = y + (h - tot) / 2;
+    const dot = Math.round(ls * 0.62);
+    mpTrack(r, Math.round(ls * 0.12), () => r.drawLines([String(label || 'New request').toUpperCase()], { family: 'Roboto', weight: '700', size: ls }, tx, ty, tw - dot * 2, { color: accent }));
+    r.fillRoundRect(x + w - px - dot, ty + (ls - dot) / 2, dot, dot, dot / 2, P.gold || P.plum);
+    ty += ls + gap1;
+    const t = fzProv_line(r, it.cat, { family: 'Roboto', weight: '700', size: ts }, tw, Math.round(ts * 0.75));
+    r.drawLines([t.text], t.font, tx, ty, tw, { color: ink });
+    ty += ts + gap2;
+    if (it.desc) { const d = fzProv_line(r, it.desc, { family: 'Roboto', weight: '400', size: ds }, tw, Math.round(ds * 0.82)); r.drawLines([d.text], d.font, tx, ty, tw, { color: muted }); }
+}
+function fzProv_alertStack(r, items, x, y, w, ch, gap, P, label, draw) {
+    const n = items.length, peek = Math.round(ch * 0.15);
+    const h = n * ch + (n - 1) * gap + peek;
+    if (draw === false) return h;
+    // the older notifications tucked behind the last one: two slivers, narrower each time
+    const ly = y + (n - 1) * (ch + gap);
+    r.fillRoundRect(x + w * 0.08, ly + peek, w * 0.84, ch, Math.round(ch * 0.2), mpMix(P.deep, '#ffffff', 0.16));
+    r.fillRoundRect(x + w * 0.04, ly + peek * 0.5, w * 0.92, ch, Math.round(ch * 0.2), mpMix(P.deep, '#ffffff', 0.34));
+    items.forEach((it, i) => fzProv_alert(r, it, x, y + i * (ch + gap), w, ch, P, label));
+    return h;
+}
+FRESH['providers.e'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h, cta = fzProv_cta(P);
+    if (W > H * 1.2) return fzProv_alertWide(r, v, a, P, cta);
+    fzProv_bgDark(r, P);
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    mpLogo(r, a, false, pad, top - 6, 56);
+    let y = top + 56 + pV(56);
+    const room = fy - pV(52) - y;
+    const G = mpGrow(), pillH = Math.round(pT(24) * 2.1), sz = Math.round(pT(32) * Math.min(G, 1.06));
+    let items = fzProv_alerts(v);
+    const chMax = Math.round(pV(118) * (PG && PG.story ? 1.12 : 1)), chMin = Math.round(pV(104));
+    let ch = chMax, cg = pV(16);
+    let showSub = true;
+    const subH = () => showSub ? mpBody(r, v.sub, 0, 0, iW, sz, P.onDarkSub, 2, '400', false) : 0;
+    const fit = () => {
+        const cards = fzProv_alertStack(r, items, 0, 0, iW, ch, cg, P, v.label, false);
+        const s = subH();
+        const hf = mpHeadMeasure(r, v.head, iW, Math.max(pV(100), room - pillH - pV(30) - pV(48) - cards - (s ? pV(40) + s : 0)), Math.round(pT(96) * G), 40);
+        return { cards, s, hf };
+    };
+    // keep the supporting line if the cards can give up a little height for it; drop it only after that
+    let m = fit();
+    while (m.hf.size < pT(60) && ch > chMin) { ch = Math.max(chMin, ch - 4); m = fit(); }
+    if (m.hf.size < pT(60)) { showSub = false; ch = chMax; m = fit(); }
+    if (m.hf.size < pT(56) && items.length > 2) { items = items.slice(0, 2); m = fit(); }
+    const stack = pillH + pV(30) + m.hf.totalH + pV(48) + m.cards + (m.s ? pV(40) + m.s : 0);
+    y += Math.max(0, (room - stack) * 0.5);
+    mpPill(r, v.pill, pad, y, pT(24), P.plum === P.deep ? mpMix(P.deep, '#ffffff', 0.2) : P.plum, '#ffffff'); y += pillH + pV(30);
+    mpHead(r, v.head, pad, y, iW, m.hf.totalH + 2, P.onDark, m.hf.size, m.hf.size); y += m.hf.totalH + pV(48);
+    fzProv_alertStack(r, items, pad, y, iW, ch, cg, P, v.label); y += m.cards;
+    if (m.s) { y += pV(40); mpBody(r, v.sub, pad, y, fzProv_bodyW(r, v.sub, iW, sz), sz, P.onDarkSub, 2); }
+    mpFooter(r, v, pad, fy, iW, btnSize, cta, P.onDarkSub, 'List your business');
+};
+function fzProv_alertWide(r, v, a, P, cta) {
+    const W = r.w, H = r.h, pad = 60, colW = Math.round(W * 0.44);
+    fzProv_bgDark(r, P, { x: W * 0.78, y: H * 0.5 });
+    mpLogo(r, a, false, pad, pad - 8, 46);
+    const btnSize = 24, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    let y = pad + 46 + 32;
+    const p = mpPill(r, v.pill, pad, y, 17, P.plum === P.deep ? mpMix(P.deep, '#ffffff', 0.2) : P.plum, '#ffffff'); y += p.h + 22;
+    let subH = mpBody(r, v.sub, 0, 0, colW, 22, P.onDarkSub, 2, '400', false);
+    const avail = fy - 30 - y;
+    let hf = mpHeadMeasure(r, v.head, colW, Math.max(80, avail - subH - 18), 60, 30);
+    if (hf.size < 40) { subH = 0; hf = mpHeadMeasure(r, v.head, colW, avail, 60, 30); }
+    mpHead(r, v.head, pad, y, colW, hf.totalH + 2, P.onDark, hf.size, hf.size); y += hf.totalH + 18;
+    if (subH) mpBody(r, v.sub, pad, y, colW, 22, P.onDarkSub, 2);
+    mpFooter(r, Object.assign({}, v, { url: '' }), pad, fy, colW, btnSize, cta, P.onDarkSub, 'List your business');
+    // the notifications on the right
+    const items = fzProv_alerts(v), cx = pad + colW + 56, cw = W - pad - cx;
+    const ch = 112, cg = 14, sh = fzProv_alertStack(r, items, 0, 0, cw, ch, cg, P, v.label, false);
+    const urlH = String(v.url || '').trim() ? 40 : 0;
+    const cy = Math.max(pad + 30, (H - sh - urlH) / 2);
+    fzProv_alertStack(r, items, cx, cy, cw, ch, cg, P, v.label);
+    if (urlH) r.drawLines([String(v.url)], { family: 'Roboto', weight: '500', size: 20 }, cx, cy + sh + 20, cw, { color: P.onDarkSub, align: 'right' });
+}
+
+// ---- providers.f — THE PIN ---------------------------------------------------------------------------
+// A teardrop pin: head circle at (cx, cy) radius R, tip straight below at cy + R * tipK.
+function fzProv_pinPath(c, cx, cy, R, tipK) {
+    const d = R * (tipK || 2.25), b = Math.acos(R / d);
+    c.beginPath(); c.moveTo(cx, cy + d);
+    c.arc(cx, cy, R, Math.PI / 2 + b, Math.PI / 2 - b + Math.PI * 2, false);
+    c.closePath();
+}
+function fzProv_pin(r, cx, cy, R, fill, inner, icon, shadow) {
+    const c = r.ctx;
+    c.save();
+    if (shadow) { c.shadowColor = 'rgba(0,0,0,0.28)'; c.shadowBlur = R * 0.45; c.shadowOffsetY = R * 0.16; }
+    fzProv_pinPath(c, cx, cy, R); c.fillStyle = fill; c.fill();
+    c.restore();
+    c.save(); c.beginPath(); c.arc(cx, cy, R * 0.5, 0, Math.PI * 2); c.fillStyle = inner; c.fill(); c.restore();
+    if (icon) r.drawIconPath(icon, cx - R * 0.3, cy - R * 0.3, R * 0.6, fill, 2.4);
+}
+// The street map: a tint, white roads (two avenues, a grid, one diagonal), a few park blocks and quiet
+// dots for the other businesses around. Positions are fractions, so it composes at any size.
+function fzProv_map(r, x, y, w, h, P) {
+    const c = r.ctx;
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+    r.rect(x, y, w, h, mpMix('#ffffff', P.deep, 0.075));
+    const park = mpMix('#ffffff', P.deep, 0.13), u = Math.min(w, h);
+    [[0.46, 0.06, 0.17, 0.30], [0.84, 0.62, 0.2, 0.3], [0.18, 0.68, 0.17, 0.26]].forEach(b =>
+        r.fillRoundRect(x + w * b[0], y + h * b[1], w * b[2], h * b[3], u * 0.025, park));
+    const road = '#ffffff', minor = Math.max(4, u * 0.016), major = Math.max(8, u * 0.034);
+    [0.24, 0.60, 0.95].forEach(f => r.strokeLine(x, y + h * f, x + w, y + h * f, road, minor));
+    [0.13, 0.40, 0.79].forEach(f => r.strokeLine(x + w * f, y, x + w * f, y + h, road, minor));
+    r.strokeLine(x, y + h * 0.46, x + w, y + h * 0.40, road, major);            // the avenue
+    r.strokeLine(x + w * 0.02, y + h * 1.05, x + w * 0.66, y - h * 0.05, road, major * 0.8);   // the diagonal
+    const dot = mpMix('#ffffff', P.deep, 0.32), ds = Math.max(8, u * 0.028);
+    [[0.27, 0.15], [0.09, 0.86], [0.55, 0.78], [0.90, 0.16], [0.33, 0.50], [0.94, 0.53]].forEach(p =>
+        r.fillRoundRect(x + w * p[0] - ds / 2, y + h * p[1] - ds / 2, ds, ds, ds / 2, dot));
+    c.restore();
+}
+function fzProv_rings(r, cx, cy, R, P) {
+    const c = r.ctx, col = P.gold || P.plum;
+    [[1, 0.42], [1.7, 0.26], [2.5, 0.14]].forEach(([k, al]) => {
+        c.save(); c.beginPath(); c.ellipse(cx, cy, R * k, R * k * 0.36, 0, 0, Math.PI * 2);
+        c.strokeStyle = pRgba(col, al); c.lineWidth = Math.max(2, R * 0.05); c.stroke(); c.restore();
+    });
+    c.save(); c.beginPath(); c.ellipse(cx, cy, R * 0.55, R * 0.2, 0, 0, Math.PI * 2); c.fillStyle = pRgba(P.deep, 0.22); c.fill(); c.restore();
+}
+// The logo sits on the map: clear a patch of plain map tint under it so no road runs through the mark.
+function fzProv_logoClear(r, a, x, y, h, P) {
+    const lg = a.logoC || a.logoW; if (!lg) return;
+    const w = Math.min(h * (lg.width / lg.height), 240), m = Math.round(h * 0.45);
+    r.fillRoundRect(x - m, y - m, w + m * 2, h + m * 2, Math.round(m * 0.9), mpMix('#ffffff', P.deep, 0.075));
+    mpLogo(r, a, true, x, y, h);
+}
+const FZPROV_STORE = 'M4 10h16M5 10l1.2-5h11.6l1.2 5M6 10v9h12v-9M10 19v-5h4v5';
+// The chip that names the pin ("Your business"), on the deep colour with a small pointer.
+function fzProv_chip(r, text, x, y, size, P, side) {
+    const t = String(text || '').toUpperCase(); if (!t.trim()) return;
+    const f = { family: 'Oswald', weight: '500', size }, padX = Math.round(size * 0.8), h = Math.round(size * 2.05);
+    const w = mpTrack(r, Math.round(size * 0.12), () => r.textWidth(t, f)) + padX * 2;
+    const bx = side === 'left' ? x - w : x, c = r.ctx;
+    c.save(); c.beginPath();
+    if (side === 'left') { c.moveTo(bx + w - 2, y + h / 2 - h * 0.2); c.lineTo(bx + w + h * 0.3, y + h / 2); c.lineTo(bx + w - 2, y + h / 2 + h * 0.2); }
+    else { c.moveTo(bx + 2, y + h / 2 - h * 0.2); c.lineTo(bx - h * 0.3, y + h / 2); c.lineTo(bx + 2, y + h / 2 + h * 0.2); }
+    c.fillStyle = P.deep; c.fill(); c.restore();
+    r.fillRoundRect(bx, y, w, h, Math.round(h * 0.28), P.deep);
+    mpTrack(r, Math.round(size * 0.12), () => r.drawLines([t], f, bx + padX, y + (h - size) / 2 + 1, w, { color: '#ffffff' }));
+}
+// Proof lines, each led by a small pin.
+function fzProv_pinList(r, items, x, y, w, size, P, draw) {
+    items = items.filter(t => String(t || '').trim());
+    const f = { family: 'Roboto', weight: '500', size }, mk = Math.round(size * 0.46), ind = Math.round(size * 1.45), gap = Math.round(size * 0.62);
+    let yy = y;
+    items.forEach((t, i) => {
+        const lines = r.wrap(String(t), f, w - ind).slice(0, 2), h = lines.length * size * 1.3;
+        if (draw !== false) {
+            fzProv_pin(r, x + mk, yy + size * 0.5, mk, P.accLight, '#ffffff', null, false);
+            r.drawLines(lines, f, x + ind, yy, w - ind, { color: P.ink, lineHeight: 1.3 });
+            if (i < items.length - 1) r.strokeLine(x + ind, yy + h + gap, x + w, yy + h + gap, P.line, 2);
+        }
+        yy += h + (i < items.length - 1 ? gap * 2 : 0);
+    });
+    return yy - y;
+}
+FRESH['providers.f'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzProv_pinWide(r, v, a, P);
+    r.fillBg(P.paper);
+    const pad = pPad(), iW = W - pad * 2;
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    const G = mpGrow(), eb = pT(26), sz = Math.round(pT(32) * Math.min(G, 1.06)), lz = Math.round(pT(30) * G);
+    const items = [v.i1, v.i2, v.i3];
+    // MEASURE the copy against a map of the minimum height, then hand every spare pixel to the map.
+    const story = PG && PG.story;
+    const mapMin = Math.round(story ? pSafeT() + H * 0.24 : H * 0.34);
+    const textTop0 = mapMin + pV(56), room0 = fy - pV(52) - textTop0;
+    const subH = mpBody(r, v.sub, 0, 0, iW, sz, P.muted, 3, '400', false);
+    let listH = fzProv_pinList(r, items, 0, 0, iW, lz, P, false);
+    const headRoom = (l) => room0 - eb - pV(22) - pV(28) - subH - (l ? pV(40) + l : 0);
+    let hf = mpHeadMeasure(r, v.head, iW, Math.max(pV(110), headRoom(listH)), Math.round(pT(118) * G), 48);
+    if (hf.size < pT(66)) { listH = 0; hf = mpHeadMeasure(r, v.head, iW, Math.max(pV(110), headRoom(0)), Math.round(pT(118) * G), 48); }
+    const stack = eb + pV(22) + hf.totalH + pV(28) + subH + (listH ? pV(40) + listH : 0);
+    const slack = Math.max(0, room0 - stack);
+    const mapH = Math.min(Math.round(H * (story ? 0.5 : 0.48)), mapMin + Math.round(slack * 0.75));
+    let y = mapH + pV(56) + Math.max(0, (fy - pV(52) - (mapH + pV(56)) - stack) * 0.5);
+    // the map, the pin, the rings
+    fzProv_map(r, 0, 0, W, mapH, P);
+    r.rect(0, mapH - Math.round(pV(8)), W, Math.round(pV(8)), P.gold || P.plum);
+    const mapTop = story ? pSafeT() : 0, mh = mapH - mapTop;
+    const R = Math.round(Math.min(mh * 0.17, W * 0.11)), tipY = mapTop + mh * 0.8, cx = Math.round(W * 0.6), cy = tipY - R * 2.25;
+    fzProv_rings(r, cx, tipY, R, P);
+    fzProv_pin(r, cx, cy, R, P.gold ? P.deep : P.plum, '#ffffff', FZPROV_STORE, true);
+    fzProv_chip(r, v.tag, cx - R - Math.round(R * 0.45), cy - Math.round(pT(20) * 1.02), pT(20), P, 'left');
+    fzProv_logoClear(r, a, pad, pTop() - 6, 56, P);
+    // the copy
+    mpEyebrow(r, v.eyebrow, pad, y, iW, P.accLight, eb); y += eb + pV(22);
+    mpHead(r, v.head, pad, y, fzProv_balance(r, v.head, iW, hf), hf.totalH + 2, P.ink, hf.size, hf.size); y += hf.totalH + pV(28);
+    mpBody(r, v.sub, pad, y, fzProv_bodyW(r, v.sub, iW, sz), sz, P.muted, 3); y += subH;
+    if (listH) { y += pV(40); fzProv_pinList(r, items, pad, y, iW, lz, P); }
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaLight, P.muted, 'List your business');
+};
+function fzProv_pinWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 60, mapX = Math.round(W * 0.56), colW = mapX - pad - 52;
+    r.fillBg(P.paper);
+    fzProv_map(r, mapX, 0, W - mapX, H, P);
+    r.rect(mapX, 0, 8, H, P.gold || P.plum);
+    const mw = W - mapX, R = Math.round(H * 0.13), tipY = H * 0.74, cx = Math.round(mapX + mw * 0.55), cy = tipY - R * 2.25;
+    fzProv_rings(r, cx, tipY, R, P);
+    fzProv_pin(r, cx, cy, R, P.gold ? P.deep : P.plum, '#ffffff', FZPROV_STORE, true);
+    fzProv_chip(r, v.tag, cx - R - Math.round(R * 0.4), cy - 18, 17, P, 'left');
+    mpLogo(r, a, true, pad, pad - 8, 46);
+    const btnSize = 24, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    let y = pad + 46 + 30;
+    const items = [v.i1, v.i2, v.i3];
+    let subH = mpBody(r, v.sub, 0, 0, colW, 21, P.muted, 2, '400', false);
+    let listH = fzProv_pinList(r, items, 0, 0, colW, 20, P, false);
+    const avail = fy - 28 - y - 19 - 12;
+    let hf = mpHeadMeasure(r, v.head, colW, Math.max(70, avail - subH - 14 - listH - 22), 60, 30);
+    if (hf.size < 44) { listH = 0; hf = mpHeadMeasure(r, v.head, colW, Math.max(70, avail - subH - 14), 60, 30); }
+    if (hf.size < 40) { subH = 0; hf = mpHeadMeasure(r, v.head, colW, avail, 60, 30); }
+    const stack = 19 + 12 + hf.totalH + (subH ? 14 + subH : 0) + (listH ? 22 + listH : 0);
+    y += Math.max(0, (fy - 28 - y - stack) * 0.5);
+    mpEyebrow(r, v.eyebrow, pad, y, colW, P.accLight, 19); y += 19 + 12;
+    mpHead(r, v.head, pad, y, fzProv_balance(r, v.head, colW, hf), hf.totalH + 2, P.ink, hf.size, hf.size); y += hf.totalH + 14;
+    if (subH) { mpBody(r, v.sub, pad, y, colW, 21, P.muted, 2); y += subH; }
+    if (listH) fzProv_pinList(r, items, pad, y + 22, colW, 20, P);
+    mpFooter(r, v, pad, fy, colW, btnSize, P.ctaLight, P.muted, 'List your business');
+}
+
+// ---- findpros --------------------------------------------------------------------------------------------
+// ===================== FINDPROS (Marketplace · Find providers) — fresh, December 2026 =====================
+//   findpros.e  The Quote Stack  light → deep — three quote cards fanned on a deep table: a provider's
+//                                               initials, the service, a tick. No prices: the point is
+//                                               "up to three come back, you compare".
+//   findpros.f  The Search Bar   dark         — one big search field ("I need a… bookkeeper") with
+//                                               service chips beneath: the post IS the first step.
+// Built on the mp* toolkit so the Serv kit (highlight = gold) and the SME kit both render legibly.
+// All text colours are solid hex.
+
+// ---- shared bits ------------------------------------------------------------------------------------
+function fzFind_cta(P) { return P.gold ? P.ctaDark : pSolid(P.deep, P.plum, '#ffffff'); }
+function fzFind_shadow(r, color, blur, oy, fn) {
+    const c = r.ctx; c.save(); c.shadowColor = color; c.shadowBlur = blur; c.shadowOffsetY = oy;
+    try { fn(); } finally { c.restore(); }
+}
+function fzFind_bgDark(r, P, glow) {
+    const W = r.w, H = r.h;
+    r.linearGradient(0, 0, W, H, [[0, P.deep2], [1, P.deep]], 'bottom');
+    const g = glow || { x: W * 0.5, y: H * 0.5 };
+    r.radialGlow(g.x, g.y, Math.max(W, H) * 0.55, pRgba(P.plum, 0.36), pRgba(P.plum, 0));
+    if (P.gold) r.radialGlow(W, 0, Math.max(W, H) * 0.45, pRgba(P.gold, 0.14), pRgba(P.gold, 0));
+}
+function fzFind_balance(r, text, w, hf) {
+    if (!hf || hf.lines.length < 2) return w;
+    let lo = w * 0.55, hi = w;
+    for (let i = 0; i < 12; i++) {
+        const mid = (lo + hi) / 2, t = mpHeadMeasure(r, text, mid, 99999, hf.size, hf.size);
+        if (t.size === hf.size && t.lines.length === hf.lines.length) hi = mid; else lo = mid;
+    }
+    return Math.ceil(hi) + 2;
+}
+function fzFind_bodyW(r, text, w, size, weight) {
+    const f = { family: 'Roboto', weight: weight || '400', size }, n = r.wrap(String(text || ''), f, w).length;
+    if (n < 2) return w;
+    let lo = w * 0.5, hi = w;
+    for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (r.wrap(String(text), f, mid).length === n) hi = mid; else lo = mid; }
+    return Math.ceil(hi) + 2;
+}
+// A true circle (fillRoundRect's quadratic corners make a squircle), traced like any other fill.
+function fzFind_disc(r, x, y, d, color) {
+    const c = r.ctx; c.save(); c.beginPath(); c.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2); c.fillStyle = color; c.fill(); c.restore();
+    r._tr('fill', { x, y, w: d, h: d, color });
+}
+// Two short sentences read better on two lines of their own than wrapped mid-phrase.
+function fzFind_sentences(r, text, w, size) {
+    const t = String(text || '').trim(), parts = t.split(/(?<=[.!?])\s+/);
+    if (parts.length !== 2) return t;
+    const f = { family: 'Roboto', weight: '400', size };
+    if (r.textWidth(t, f) <= w * 0.97) return t;
+    return parts.every(p => r.textWidth(p, f) <= w * 0.97) ? parts.join('\n') : t;
+}
+function fzFind_fitLine(r, text, font, w, min) {
+    let size = font.size; const t = String(text || '');
+    while (size > min && r.textWidth(t, Object.assign({}, font, { size })) > w) size--;
+    return Object.assign({}, font, { size });
+}
+
+// ---- findpros.e — THE QUOTE STACK -------------------------------------------------------------------
+// One quote card, drawn around its centre (cx, cy) at angle `ang` (radians).
+function fzFind_quote(r, q, cx, cy, w, h, ang, P, front) {
+    const c = r.ctx, rad = Math.round(w * 0.07);
+    c.save(); c.translate(cx, cy); c.rotate(ang);
+    const x = -w / 2, y = -h / 2;
+    fzFind_shadow(r, 'rgba(0,0,0,' + (front ? 0.38 : 0.26) + ')', Math.round(w * 0.12), Math.round(w * 0.04), () => r.fillRoundRect(x, y, w, h, rad, '#ffffff'));
+    if (front) { c.save(); r.roundRectPath(x + 1.5, y + 1.5, w - 3, h - 3, rad); c.strokeStyle = P.gold || P.plum; c.lineWidth = Math.max(3, w * 0.012); c.stroke(); c.restore(); }
+    const ink = mpReadable(mpMix(P.deep, '#000000', 0.3), '#ffffff', 7), muted = mpReadable(mpMix(P.deep, '#8a8f98', 0.6), '#ffffff', 4.6);
+    // the tick, top-right: this quote is in
+    const td = Math.round(w * 0.15), tx = x + w - td - w * 0.07, ty = y + w * 0.07;
+    fzFind_disc(r, tx, ty, td, P.gold || P.plum);
+    r.drawIconPath('M5 12l5 5L20 7', tx + td * 0.2, ty + td * 0.2, td * 0.6, P.gold ? mpReadable(P.deep, P.gold, 4.5) : '#ffffff', 3);
+    // the content, centred: avatar, label, service, two quiet bars where the detail would be
+    const ad = Math.round(w * 0.3), ls = Math.max(13, Math.round(w * 0.055)), ss = Math.round(w * 0.088), bh = Math.max(6, Math.round(w * 0.04));
+    const tot = ad + w * 0.07 + ls + w * 0.035 + ss + w * 0.08 + bh * 2 + bh * 1.4;
+    let yy = y + Math.max(w * 0.2, (h - tot) / 2 + w * 0.03);
+    const avCol = [P.deep, P.plum, mpMix(P.deep, P.plum, 0.5)][q.i % 3];
+    fzFind_disc(r, -ad / 2, yy, ad, avCol);
+    const af = { family: 'Oswald', weight: '700', size: Math.round(ad * 0.38) };
+    r.drawLines([String(q.ini || '').toUpperCase().slice(0, 3)], af, -ad / 2, yy + (ad - af.size) / 2 - af.size * 0.06, ad, { color: '#ffffff', align: 'center' });
+    yy += ad + w * 0.07;
+    mpTrack(r, Math.round(ls * 0.16), () => r.drawLines([String(q.label || '').toUpperCase()], { family: 'Oswald', weight: '500', size: ls }, x + w * 0.08, yy, w * 0.84, { color: muted, align: 'center' }));
+    yy += ls + w * 0.035;
+    const sf = fzFind_fitLine(r, q.service, { family: 'Roboto', weight: '700', size: ss }, w * 0.84, Math.round(ss * 0.7));
+    r.drawLines([String(q.service || '')], sf, x + w * 0.08, yy, w * 0.84, { color: ink, align: 'center' });
+    yy += ss + w * 0.08;
+    r.fillRoundRect(-w * 0.3, yy, w * 0.6, bh, bh / 2, P.line);
+    r.fillRoundRect(-w * 0.19, yy + bh * 2.4, w * 0.38, bh, bh / 2, P.line);
+    c.restore();
+}
+// Three cards fanned across a stage centred on cx, with their top at y. Returns the stage height.
+function fzFind_fan(r, v, cx, y, stageW, P, draw) {
+    const ini = [v.a1, v.a2, v.a3].map(t => String(t || '').trim()).filter(Boolean);
+    const n = Math.max(1, ini.length), cw = Math.round(stageW * (n === 3 ? 0.355 : 0.42)), ch = Math.round(cw * 1.12);
+    const ang = 0.12, drop = Math.round(ch * 0.07);
+    const H = ch + drop + Math.round(cw * 0.12);
+    if (draw === false) return { h: H, cw, ch };
+    const qs = ini.map((t, i) => ({ ini: t, i, label: (v.qlabel || 'Quote') + ' ' + (i + 1), service: v.service }));
+    const spread = stageW * 0.32, mid = y + ch / 2 + Math.round(cw * 0.04);
+    if (n === 3) {
+        fzFind_quote(r, qs[0], cx - spread, mid + drop, cw, ch, -ang, P, false);
+        fzFind_quote(r, qs[2], cx + spread, mid + drop, cw, ch, ang, P, false);
+        fzFind_quote(r, qs[1], cx, mid - drop * 0.3, Math.round(cw * 1.06), Math.round(ch * 1.06), 0, P, true);
+    } else if (n === 2) {
+        fzFind_quote(r, qs[0], cx - stageW * 0.2, mid + drop, cw, ch, -ang * 0.7, P, false);
+        fzFind_quote(r, qs[1], cx + stageW * 0.2, mid, cw, ch, ang * 0.5, P, true);
+    } else fzFind_quote(r, qs[0], cx, mid, cw, ch, 0, P, true);
+    return { h: H, cw, ch };
+}
+FRESH['findpros.e'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h, cta = fzFind_cta(P);
+    if (W > H * 1.2) return fzFind_quotesWide(r, v, a, P, cta);
+    r.fillBg(P.paper);
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    mpLogo(r, a, true, pad, top - 6, 56);
+    let y = top + 56 + pV(56);
+    const G = mpGrow(), eb = pT(26), sz = Math.round(pT(32) * Math.min(G, 1.06));
+    // stage: the fan, scaled so the cards keep a sensible share of the canvas
+    let stageW = iW * (PG && PG.story ? 1.04 : 0.98);
+    let fan = fzFind_fan(r, v, W / 2, 0, stageW, P, false);
+    const gapF = pV(84);                                  // fan to footer
+    const room = fy - gapF - y;
+    const subT = fzFind_sentences(r, v.sub, iW, sz);
+    let subH = mpBody(r, subT, 0, 0, iW, sz, P.muted, 2, '400', false);
+    const headRoom = () => room - eb - pV(22) - pV(26) - subH - pV(50) - fan.h;
+    let hf = mpHeadMeasure(r, v.head, iW, Math.max(pV(100), headRoom()), Math.round(pT(100) * G), 44);
+    while (hf.size < pT(64) && stageW > iW * 0.8) { stageW -= iW * 0.04; fan = fzFind_fan(r, v, W / 2, 0, stageW, P, false); hf = mpHeadMeasure(r, v.head, iW, Math.max(pV(100), headRoom()), Math.round(pT(100) * G), 44); }
+    if (hf.size < pT(60)) { subH = 0; hf = mpHeadMeasure(r, v.head, iW, Math.max(pV(100), headRoom()), Math.round(pT(100) * G), 44); }
+    const stack = eb + pV(22) + hf.totalH + (subH ? pV(26) + subH : 0) + pV(50) + fan.h;
+    y += Math.max(0, (room - stack) * 0.45);
+    mpEyebrow(r, v.eyebrow, pad, y, iW, P.accLight, eb); y += eb + pV(22);
+    mpHead(r, v.head, pad, y, fzFind_balance(r, v.head, iW, hf), hf.totalH + 2, P.ink, hf.size, hf.size); y += hf.totalH;
+    if (subH) { y += pV(26); mpBody(r, subT, pad, y, subT.includes('\n') ? iW : fzFind_bodyW(r, subT, iW, sz), sz, P.muted, 2); y += subH; }
+    y += pV(50);
+    // the deep table the quotes land on: it starts a third of the way down the cards and runs off the bottom
+    const tableY = Math.round(y + fan.ch * 0.42);
+    r.rect(0, tableY, W, H - tableY, P.deep);
+    r.ctx.save(); r.ctx.beginPath(); r.ctx.rect(0, tableY, W, H - tableY); r.ctx.clip();
+    if (P.gold) r.radialGlow(W * 0.5, H, W * 0.7, pRgba(P.gold, 0.16), pRgba(P.gold, 0));
+    else r.radialGlow(W * 0.5, H, W * 0.8, pRgba(P.plum, 0.4), pRgba(P.plum, 0));
+    r.ctx.restore();
+    fzFind_fan(r, v, W / 2, y, stageW, P);
+    mpFooter(r, v, pad, fy, iW, btnSize, cta, P.onDarkSub, 'Request a Quote');
+};
+function fzFind_quotesWide(r, v, a, P, cta) {
+    const W = r.w, H = r.h, pad = 60, tableX = Math.round(W * 0.53), colW = tableX - pad - 50;
+    r.fillBg(P.paper);
+    r.rect(tableX, 0, W - tableX, H, P.deep);
+    r.ctx.save(); r.ctx.beginPath(); r.ctx.rect(tableX, 0, W - tableX, H); r.ctx.clip();
+    r.radialGlow(tableX + (W - tableX) / 2, H, H * 0.9, pRgba(P.gold || P.plum, P.gold ? 0.16 : 0.4), pRgba(P.gold || P.plum, 0));
+    r.ctx.restore();
+    mpLogo(r, a, true, pad, pad - 8, 46);
+    const btnSize = 24, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    let y = pad + 46 + 30;
+    let subH = mpBody(r, v.sub, 0, 0, colW, 21, P.muted, 2, '400', false);
+    const avail = fy - 28 - y - 19 - 12;
+    let hf = mpHeadMeasure(r, v.head, colW, Math.max(70, avail - subH - 14), 62, 30);
+    if (hf.size < 40) { subH = 0; hf = mpHeadMeasure(r, v.head, colW, avail, 62, 30); }
+    const stack = 19 + 12 + hf.totalH + (subH ? 14 + subH : 0);
+    y += Math.max(0, (fy - 28 - y - stack) * 0.5);
+    mpEyebrow(r, v.eyebrow, pad, y, colW, P.accLight, 19); y += 19 + 12;
+    mpHead(r, v.head, pad, y, fzFind_balance(r, v.head, colW, hf), hf.totalH + 2, P.ink, hf.size, hf.size); y += hf.totalH + 14;
+    if (subH) mpBody(r, v.sub, pad, y, fzFind_bodyW(r, v.sub, colW, 21), 21, P.muted, 2);
+    mpFooter(r, v, pad, fy, colW, btnSize, P.ctaLight, P.muted, 'Request a Quote');
+    const stageW = (W - tableX) * 0.84, fan = fzFind_fan(r, v, 0, 0, stageW, P, false);
+    fzFind_fan(r, v, tableX + (W - tableX) / 2, (H - fan.h) / 2 + 6, stageW, P);
+}
+
+// ---- findpros.f — THE SEARCH BAR --------------------------------------------------------------------
+// The field: a white pill with a magnifier, the prompt, the service in bold, a caret, and a round go
+// button. Type shrinks to fit; nothing inside it is a second call to action (the arrow has no label).
+function fzFind_field(r, v, x, y, w, h, P) {
+    const c = r.ctx, rad = h / 2;
+    c.save(); r.roundRectPath(x - h * 0.09, y - h * 0.09, w + h * 0.18, h * 1.18, rad * 1.18); c.fillStyle = 'rgba(255,255,255,0.10)'; c.fill(); c.restore();
+    fzFind_shadow(r, 'rgba(0,0,0,0.4)', Math.round(h * 0.5), Math.round(h * 0.14), () => r.fillRoundRect(x, y, w, h, rad, '#ffffff'));
+    const ink = mpReadable(mpMix(P.deep, '#000000', 0.3), '#ffffff', 7), muted = mpReadable(mpMix(P.deep, '#8a8f98', 0.6), '#ffffff', 4.6);
+    const ic = Math.round(h * 0.36), ix = x + h * 0.36;
+    r.drawIconPath('M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 0 1 0-13zM15.5 15.5L20 20', ix, y + (h - ic) / 2, ic, muted, 2.4);
+    const go = Math.round(h * 0.72), gx = x + w - go - (h - go) / 2, gy = y + (h - go) / 2;
+    fzFind_disc(r, gx, gy, go, P.gold || P.plum);
+    r.drawIconPath('M5 12h14M13 6l6 6-6 6', gx + go * 0.25, gy + go * 0.25, go * 0.5, P.gold ? mpReadable(P.deep, P.gold, 4.5) : '#ffffff', 2.6);
+    const tx = ix + ic + h * 0.24, tw = gx - h * 0.24 - tx;
+    const ask = String(v.ask || '').trim(), svc = String(v.service || '').trim();
+    let size = Math.round(h * 0.34);
+    const fa = () => ({ family: 'Roboto', weight: '400', size }), fs = () => ({ family: 'Roboto', weight: '700', size });
+    const width = () => (ask ? r.textWidth(ask + ' ', fa()) : 0) + r.textWidth(svc, fs()) + size * 0.3;
+    while (size > 14 && width() > tw) size--;
+    const ty = y + (h - size) / 2 - size * 0.04;
+    let cx = tx;
+    if (ask) { r.drawLines([ask], fa(), cx, ty, tw, { color: muted }); cx += r.textWidth(ask + ' ', fa()); }
+    if (svc) { r.drawLines([svc], fs(), cx, ty, tw - (cx - tx), { color: ink }); cx += r.textWidth(svc, fs()); }
+    r.rect(cx + size * 0.12, ty - size * 0.08, Math.max(3, size * 0.08), size * 1.16, P.gold || P.plum);   // the caret
+}
+// Chips in rows; returns the height used (at most `maxRows` rows).
+function fzFind_chips(r, v, x, y, w, size, P, maxRows, draw) {
+    const items = [v.k1, v.k2, v.k3, v.k4, v.k5, v.k6].map(t => String(t || '').trim()).filter(Boolean);
+    const f = { family: 'Roboto', weight: '500', size }, padX = Math.round(size * 0.95), h = Math.round(size * 2.2), gap = Math.round(size * 0.55);
+    const fill = mpMix(P.deep, '#ffffff', 0.12), edge = mpMix(P.deep, '#ffffff', 0.26), on = mpReadable('#ffffff', fill, 7);
+    let cx = x, row = 0, used = 0;
+    for (const t of items) {
+        const cw = r.textWidth(t, f) + padX * 2;
+        if (cx > x && cx + cw > x + w) { row++; cx = x; }
+        if (row >= maxRows || cw > w) break;
+        const cy = y + row * (h + gap);
+        if (draw !== false) {
+            r.fillRoundRect(cx, cy, cw, h, h / 2, fill);
+            const c = r.ctx; c.save(); r.roundRectPath(cx + 1, cy + 1, cw - 2, h - 2, h / 2); c.strokeStyle = edge; c.lineWidth = 2; c.stroke(); c.restore();
+            r.drawLines([t], f, cx + padX, cy + (h - size) / 2, cw - padX * 2 + 2, { color: on });
+        }
+        used = (row + 1) * h + row * gap;
+        cx += cw + gap;
+    }
+    return used;
+}
+FRESH['findpros.f'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h, cta = fzFind_cta(P);
+    if (W > H * 1.2) return fzFind_searchWide(r, v, a, P, cta);
+    fzFind_bgDark(r, P, { x: W * 0.5, y: H * 0.52 });
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    mpLogo(r, a, false, pad, top - 6, 56);
+    let y = top + 56 + pV(56);
+    const room = fy - pV(56) - y;
+    const G = mpGrow(), eb = pT(26), sz = Math.round(pT(32) * Math.min(G, 1.06)), cz = Math.round(pT(26) * Math.min(G, 1.08));
+    const fh = Math.round(pV(124) * (PG && PG.story ? 0.96 : 1));
+    const lbz = pT(22);
+    let rows = 2, chipsH = fzFind_chips(r, v, 0, 0, iW, cz, P, rows, false);
+    const subT = fzFind_sentences(r, v.sub, iW, sz);
+    let subH = mpBody(r, subT, 0, 0, iW, sz, P.onDarkSub, 2, '400', false);
+    const block = () => fh + pV(48) + (chipsH ? lbz + pV(20) + chipsH : 0) + (subH ? pV(48) + subH : 0);
+    const measure = () => mpHeadMeasure(r, v.head, iW, Math.max(pV(100), room - eb - pV(22) - pV(54) - block()), Math.round(pT(110) * G), 44);
+    let hf = measure();
+    if (hf.size < pT(64) && rows > 1) { rows = 1; chipsH = fzFind_chips(r, v, 0, 0, iW, cz, P, rows, false); hf = measure(); }
+    if (hf.size < pT(60)) { subH = 0; hf = measure(); }
+    const stack = eb + pV(22) + hf.totalH + pV(54) + block();
+    y += Math.max(0, (room - stack) * 0.5);
+    mpEyebrow(r, v.eyebrow, pad, y, iW, P.accDark, eb); y += eb + pV(22);
+    mpHead(r, v.head, pad, y, fzFind_balance(r, v.head, iW, hf), hf.totalH + 2, P.onDark, hf.size, hf.size); y += hf.totalH + pV(54);
+    fzFind_field(r, v, pad, y, iW, fh, P); y += fh + pV(48);
+    if (chipsH) {
+        mpTrack(r, Math.round(lbz * 0.14), () => r.drawLines([String(v.chipsLabel || '').toUpperCase()], { family: 'Oswald', weight: '500', size: lbz }, pad, y, iW, { color: P.onDarkSub }));
+        y += lbz + pV(20);
+        fzFind_chips(r, v, pad, y, iW, cz, P, rows); y += chipsH;
+    }
+    if (subH) { y += pV(48); mpBody(r, subT, pad, y, subT.includes('\n') ? iW : fzFind_bodyW(r, subT, iW, sz), sz, P.onDarkSub, 2); }
+    mpFooter(r, v, pad, fy, iW, btnSize, cta, P.onDarkSub, 'Request a Quote');
+};
+function fzFind_searchWide(r, v, a, P, cta) {
+    const W = r.w, H = r.h, pad = 60, iW = W - pad * 2;
+    fzFind_bgDark(r, P, { x: W * 0.55, y: H * 0.6 });
+    mpLogo(r, a, false, pad, pad - 8, 46);
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - pad + 6 - btnH;
+    let y = pad + 46 + 28;
+    const fh = 92, chipsH = fzFind_chips(r, v, 0, 0, iW * 0.62, 18, P, 1, false);
+    const hf = mpHeadMeasure(r, v.head, iW * 0.8, Math.max(56, fy - 28 - y - 18 - 12 - fh - 26), 74, 30);
+    mpEyebrow(r, v.eyebrow, pad, y, iW * 0.6, P.accDark, 18); y += 18 + 12;
+    mpHead(r, v.head, pad, y, fzFind_balance(r, v.head, iW * 0.8, hf), hf.totalH + 2, P.onDark, hf.size, hf.size); y += hf.totalH;
+    const fyField = y + Math.max(22, (fy - 26 - y - fh) / 2);
+    fzFind_field(r, v, pad, fyField, iW, fh, P);
+    // the chips beside the button on the last row; the button keeps the right-hand end
+    const b = mpButton(r, v.cta || 'Request a Quote', pad + iW, fy, btnSize, cta, { align: 'right', maxW: iW * 0.4 });
+    if (chipsH) fzFind_chips(r, v, pad, fy + (b.h - chipsH) / 2, iW - b.w - 30, 18, P, 1);
+}
+
+// ---- hub -------------------------------------------------------------------------------------------------
+// ===================== HUB (SME Hub · Community) — fresh, December 2026 =====================
+//   hub.d  The Chat Thread  light — a short drawn conversation in a Hub forum (initials avatars, no
+//                                   photos): a question at 23:04, an answer by 07:12. The headline says it.
+//   hub.e  The Invite Pass  dark  — a membership pass, drawn: lanyard slot, perforation with side
+//                                   notches, a holder line waiting for your name, a stub with what's inside.
+// Built on the mp* toolkit (mpPal / mpHead / mpButton …) so any Brand Kit renders legibly.
+// All text colours are solid hex.
+
+// ---- shared bits ------------------------------------------------------------------------------------
+function fzHub_cta(P) { return P.gold ? P.ctaDark : pSolid(P.deep, P.plum, '#ffffff'); }
+function fzHub_shadow(r, color, blur, oy, fn) {
+    const c = r.ctx; c.save(); c.shadowColor = color; c.shadowBlur = blur; c.shadowOffsetY = oy;
+    try { fn(); } finally { c.restore(); }
+}
+function fzHub_disc(r, x, y, d, color) {
+    const c = r.ctx; c.save(); c.beginPath(); c.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2); c.fillStyle = color; c.fill(); c.restore();
+    r._tr('fill', { x, y, w: d, h: d, color });
+}
+function fzHub_balance(r, text, w, hf) {
+    if (!hf || hf.lines.length < 2) return w;
+    let lo = w * 0.55, hi = w;
+    for (let i = 0; i < 12; i++) {
+        const mid = (lo + hi) / 2, t = mpHeadMeasure(r, text, mid, 99999, hf.size, hf.size);
+        if (t.size === hf.size && t.lines.length === hf.lines.length) hi = mid; else lo = mid;
+    }
+    return Math.ceil(hi) + 2;
+}
+function fzHub_bodyW(r, text, w, size, weight) {
+    const f = { family: 'Roboto', weight: weight || '400', size }, n = r.wrap(String(text || ''), f, w).length;
+    if (n < 2) return w;
+    let lo = w * 0.5, hi = w;
+    for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (r.wrap(String(text), f, mid).length === n) hi = mid; else lo = mid; }
+    return Math.ceil(hi) + 2;
+}
+// A two-sentence headline breaks between its sentences when that costs (almost) no size.
+function fzHub_headText(r, text, w, maxH, max, min) {
+    const t = String(text || '').trim(), parts = t.split(/(?<=[.!?])\s+/);
+    const base = mpHeadMeasure(r, t, w, maxH, max, min);
+    if (parts.length !== 2) return { text: t, hf: base };
+    const sp = parts.join('\n'), hs = mpHeadMeasure(r, sp, w, maxH, max, min);
+    return hs.size >= base.size * 0.9 ? { text: sp, hf: hs } : { text: t, hf: base };
+}
+function fzHub_ini(name) {
+    const p = String(name || '').replace(/[^A-Za-zÀ-ɏ\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
+    return ((p[0] || '')[0] || '').toUpperCase() + ((p[1] || '')[0] || '').toUpperCase();
+}
+
+// ---- hub.d — THE CHAT THREAD ------------------------------------------------------------------------
+function fzHub_msgs(v) {
+    return [1, 2, 3].map(i => ({ name: String(v['n' + i] || '').trim(), time: String(v['t' + i] || '').trim(), text: String(v['m' + i] || '').trim(), i }))
+        .filter(m => m.text).map((m, k, all) => Object.assign(m, { mine: k === all.length - 1 && all.length > 1 && /^you$/i.test(m.name) }));
+}
+// The thread inside a white panel: header (forum name + member dots), messages, a typing indicator.
+// size = bubble type size; everything scales from it. Returns the panel height.
+function fzHub_thread(r, v, msgs, x, y, w, size, P, draw, noTyping) {
+    const ip = Math.round(size * 1.05), ad = Math.round(size * 1.9), gap = Math.round(size * 0.95);
+    const bf = { family: 'Roboto', weight: '400', size }, mf = { family: 'Roboto', weight: '500', size: Math.max(13, Math.round(size * 0.6)) };
+    const bubMax = Math.round((w - ip * 2 - ad - size * 0.6) * 0.86), bpx = Math.round(size * 0.75), bpy = Math.round(size * 0.55);
+    const hz = Math.max(14, Math.round(size * 0.68)), headH = Math.round(hz * 3.1);
+    const ink = mpReadable(mpMix(P.deep, '#000000', 0.3), '#ffffff', 7), muted = mpReadable(mpMix(P.deep, '#8a8f98', 0.6), '#ffffff', 4.6);
+    const inFill = mpMix('#ffffff', P.deep, 0.075), inInk = mpReadable(ink, inFill, 7);
+    const rows = msgs.map(m => {
+        const lines = r.wrap(m.text, bf, fzHub_bodyW(r, m.text, bubMax - bpx * 2, size)).slice(0, 4);
+        const bw = Math.min(bubMax, Math.max.apply(null, lines.map(l => r.textWidth(l, bf))) + bpx * 2);
+        const bh = Math.round(lines.length * size * 1.32 + bpy * 2 - size * 0.32);
+        return { m, lines, bw, bh, h: mf.size + Math.round(size * 0.35) + bh };
+    });
+    const typH = noTyping ? -gap : Math.round(size * 1.7);
+    const bodyH = rows.reduce((s, rw) => s + rw.h + gap, 0) + typH;
+    const H = headH + ip + bodyH + ip;
+    if (draw === false) return H;
+    fzHub_shadow(r, 'rgba(0,0,0,0.14)', Math.round(size * 1.6), Math.round(size * 0.45), () => r.fillRoundRect(x, y, w, H, Math.round(size * 0.9), '#ffffff'));
+    // header: # forum name, and three overlapping member dots on the right
+    const hy = y + (headH - hz) / 2;
+    r.drawLines(['#'], { family: 'Roboto', weight: '700', size: hz }, x + ip, hy, hz, { color: P.gold ? P.deep : P.plum });
+    r.drawLines([String(v.group || '')], { family: 'Roboto', weight: '700', size: hz }, x + ip + hz * 0.9, hy, w - ip * 2 - hz * 5, { color: ink });
+    const dd = Math.round(hz * 1.6), cols = [P.deep, P.plum, mpMix(P.deep, P.plum, 0.5)];
+    for (let i = 2; i >= 0; i--) { const dx = x + w - ip - dd - i * dd * 0.62; fzHub_disc(r, dx - 2, y + (headH - dd) / 2 - 2, dd + 4, '#ffffff'); fzHub_disc(r, dx, y + (headH - dd) / 2, dd, cols[i]); }
+    r.strokeLine(x, y + headH, x + w, y + headH, P.line, 2);
+    let yy = y + headH + ip;
+    const avCols = [P.deep, P.plum, mpMix(P.deep, P.plum, 0.5)];
+    rows.forEach((rw, k) => {
+        const m = rw.m, mine = m.mine;
+        const meta = [m.name, m.time].filter(Boolean).join('  ·  ');
+        const ax = mine ? x + w - ip - ad : x + ip, bx = mine ? ax - Math.round(size * 0.6) - rw.bw : ax + ad + Math.round(size * 0.6);
+        r.drawLines([meta], mf, mine ? bx : bx, yy, rw.bw, { color: muted, align: mine ? 'right' : 'left' });
+        const by = yy + mf.size + Math.round(size * 0.35);
+        const fill = mine ? (P.gold ? P.deep : P.deep) : inFill, on = mine ? '#ffffff' : inInk;
+        const br = Math.round(size * 0.75);
+        r.fillRoundRect(bx, by, rw.bw, rw.bh, mine ? { tl: br, tr: Math.round(br * 0.25), br, bl: br } : { tl: Math.round(br * 0.25), tr: br, br, bl: br }, fill);
+        r.drawLines(rw.lines, bf, bx + bpx, by + bpy, rw.bw - bpx * 2 + 2, { color: on, lineHeight: 1.32 });
+        // the avatar sits level with the bottom of its bubble
+        const avY = by + rw.bh - ad, ac = avCols[(m.i - 1) % 3];
+        fzHub_disc(r, ax, avY, ad, mine ? (P.gold || P.plum) : ac);
+        const ini = mine ? fzHub_ini(v.youIni || 'You') : fzHub_ini(m.name);
+        const af = { family: 'Oswald', weight: '700', size: Math.round(ad * 0.4) };
+        r.drawLines([ini || '•'], af, ax, avY + (ad - af.size) / 2 - af.size * 0.05, ad, { color: mine && P.gold ? mpReadable(P.deep, P.gold, 4.5) : '#ffffff', align: 'center' });
+        yy += rw.h + gap; void k;
+    });
+    // somebody else is typing
+    if (noTyping) return H;
+    const tw = Math.round(size * 2.9);
+    r.fillRoundRect(x + ip + ad + Math.round(size * 0.6), yy, tw, typH, typH / 2, inFill);
+    const dot = Math.round(size * 0.3);
+    for (let i = 0; i < 3; i++) fzHub_disc(r, x + ip + ad + Math.round(size * 0.6) + tw / 2 - dot * 1.9 + i * dot * 1.4, yy + (typH - dot) / 2, dot, mpMix(muted, inFill, i * 0.25));
+    return H;
+}
+FRESH['hub.d'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzHub_chatWide(r, v, a, P);
+    r.fillBg(P.paper);
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    mpLogo(r, a, true, pad, top - 6, 56);
+    let y = top + 56 + pV(56);
+    const room = fy - pV(56) - y;
+    const G = mpGrow(), eb = pT(26), sz = Math.round(pT(32) * Math.min(G, 1.06));
+    const all = fzHub_msgs(v), bzMax = Math.round(pT(28) * (PG && PG.story ? 1.16 : 1));
+    const subFull = mpBody(r, v.sub, 0, 0, iW, sz, P.muted, 2, '400', false);
+    let msgs = all, bz = bzMax, subH = subFull, noTyp = false;
+    const measure = () => {
+        const th = fzHub_thread(r, v, msgs, 0, 0, iW, bz, P, false, noTyp);
+        const hf = mpHeadMeasure(r, v.head, iW, Math.max(pV(100), room - eb - pV(22) - (subH ? pV(24) + subH : 0) - pV(48) - th), Math.round(pT(96) * G), 44);
+        return { th, hf };
+    };
+    // degrade gracefully: smaller bubbles first, then the supporting line, the typing dots, a message
+    const plans = [[1, 0, 3, 0.8], [1, 1, 3, 0.8], [0, 0, 3, 0.86], [0, 1, 3, 0.82], [0, 1, 2, 0.82]];
+    let m = null;
+    for (const [keepSub, dropTyp, n, minK] of plans) {
+        subH = keepSub ? subFull : 0; noTyp = !!dropTyp; msgs = all.slice(0, n);
+        for (bz = bzMax; bz >= Math.round(bzMax * minK); bz--) { m = measure(); if (m.hf.size >= pT(60)) break; }
+        if (m.hf.size >= pT(60)) break;
+    }
+    const stack = eb + pV(22) + m.hf.totalH + (subH ? pV(24) + subH : 0) + pV(48) + m.th;
+    y += Math.max(0, (room - stack) * 0.5);
+    mpEyebrow(r, v.eyebrow, pad, y, iW, P.accLight, eb); y += eb + pV(22);
+    const ht = fzHub_headText(r, v.head, iW, m.hf.totalH + 1, m.hf.size, m.hf.size);
+    mpHead(r, ht.text, pad, y, ht.text.includes('\n') ? iW : fzHub_balance(r, v.head, iW, m.hf), m.hf.totalH + 2, P.ink, m.hf.size, m.hf.size); y += m.hf.totalH;
+    if (subH) { y += pV(24); mpBody(r, v.sub, pad, y, fzHub_bodyW(r, v.sub, iW, sz), sz, P.muted, 2); y += subH; }
+    y += pV(48);
+    // a deep band behind the lower half of the thread anchors it and carries the button
+    const bandY = Math.round(y + m.th * 0.55);
+    r.rect(0, bandY, W, H - bandY, P.deep);
+    r.ctx.save(); r.ctx.beginPath(); r.ctx.rect(0, bandY, W, H - bandY); r.ctx.clip();
+    r.radialGlow(W * 0.85, H, W * 0.8, pRgba(P.gold || P.plum, P.gold ? 0.16 : 0.4), pRgba(P.gold || P.plum, 0));
+    r.ctx.restore();
+    fzHub_thread(r, v, msgs, pad, y, iW, bz, P, true, noTyp);
+    mpFooter(r, v, pad, fy, iW, btnSize, fzHub_cta(P), P.onDarkSub, 'Join the community');
+};
+function fzHub_chatWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 60, bandX = Math.round(W * 0.5), colW = bandX - pad - 40;
+    r.fillBg(P.paper);
+    r.rect(bandX + 120, 0, W - bandX - 120, H, P.deep);
+    mpLogo(r, a, true, pad, pad - 8, 46);
+    const btnSize = 24, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    let y = pad + 46 + 30;
+    let subH = mpBody(r, v.sub, 0, 0, colW, 21, P.muted, 2, '400', false);
+    const avail = fy - 28 - y - 19 - 12;
+    let hf = mpHeadMeasure(r, v.head, colW, Math.max(70, avail - subH - 14), 60, 30);
+    if (hf.size < 40) { subH = 0; hf = mpHeadMeasure(r, v.head, colW, avail, 60, 30); }
+    const stack = 19 + 12 + hf.totalH + (subH ? 14 + subH : 0);
+    y += Math.max(0, (fy - 28 - y - stack) * 0.5);
+    mpEyebrow(r, v.eyebrow, pad, y, colW, P.accLight, 19); y += 19 + 12;
+    const ht = fzHub_headText(r, v.head, colW, hf.totalH + 1, hf.size, hf.size);
+    mpHead(r, ht.text, pad, y, ht.text.includes('\n') ? colW : fzHub_balance(r, v.head, colW, hf), hf.totalH + 2, P.ink, hf.size, hf.size); y += hf.totalH + 14;
+    if (subH) mpBody(r, v.sub, pad, y, fzHub_bodyW(r, v.sub, colW, 21), 21, P.muted, 2);
+    mpFooter(r, v, pad, fy, colW, btnSize, P.ctaLight, P.muted, 'Join the community');
+    // the thread, straddling the edge of the deep band
+    const tx = bandX, tw = W - pad - tx;
+    let msgs = fzHub_msgs(v), bz = 20, th = fzHub_thread(r, v, msgs, 0, 0, tw, bz, P, false);
+    while (th > H - 70 && bz > 15) { bz--; th = fzHub_thread(r, v, msgs, 0, 0, tw, bz, P, false); }
+    if (th > H - 70 && msgs.length > 2) { msgs = msgs.slice(0, 2); th = fzHub_thread(r, v, msgs, 0, 0, tw, bz, P, false); }
+    fzHub_thread(r, v, msgs, tx, Math.max(36, (H - th) / 2 + 8), tw, bz, P);
+}
+
+// ---- hub.e — THE INVITE PASS ------------------------------------------------------------------------
+// The pass outline: rounded card, two half-round notches on the perforation, and a lanyard slot.
+// `vert` = notches on the left/right edges at `n`; otherwise on the top/bottom edges at `n`.
+function fzHub_passPath(c, x, y, w, h, rad, vert, n, nr, slot) {
+    c.beginPath();
+    c.moveTo(x + rad, y);
+    if (!vert) { c.lineTo(n - nr, y); c.arc(n, y, nr, Math.PI, 0, true); }
+    c.lineTo(x + w - rad, y); c.arcTo(x + w, y, x + w, y + rad, rad);
+    if (vert) { c.lineTo(x + w, n - nr); c.arc(x + w, n, nr, -Math.PI / 2, Math.PI / 2, true); }
+    c.lineTo(x + w, y + h - rad); c.arcTo(x + w, y + h, x + w - rad, y + h, rad);
+    if (!vert) { c.lineTo(n + nr, y + h); c.arc(n, y + h, nr, 0, Math.PI, true); }
+    c.lineTo(x + rad, y + h); c.arcTo(x, y + h, x, y + h - rad, rad);
+    if (vert) { c.lineTo(x, n + nr); c.arc(x, n, nr, Math.PI / 2, -Math.PI / 2, true); }
+    c.lineTo(x, y + rad); c.arcTo(x, y, x + rad, y, rad);
+    c.closePath();
+    if (slot) {
+        const s = slot, sr = Math.min(s.w, s.h) / 2;
+        if (s.w >= s.h) { c.moveTo(s.x + sr, s.y); c.lineTo(s.x + s.w - sr, s.y); c.arc(s.x + s.w - sr, s.y + sr, sr, -Math.PI / 2, Math.PI / 2); c.lineTo(s.x + sr, s.y + s.h); c.arc(s.x + sr, s.y + sr, sr, Math.PI / 2, Math.PI * 1.5); }
+        else { c.moveTo(s.x + s.w, s.y + sr); c.lineTo(s.x + s.w, s.y + s.h - sr); c.arc(s.x + sr, s.y + s.h - sr, sr, 0, Math.PI); c.lineTo(s.x, s.y + sr); c.arc(s.x + sr, s.y + sr, sr, Math.PI, Math.PI * 2); }
+        c.closePath();
+    }
+}
+// Draw the pass body (+ stub tint). Returns nothing; the caller writes on it afterwards.
+function fzHub_passBody(r, x, y, w, h, P, vert, n, slot, stubFill) {
+    const c = r.ctx, rad = Math.round(Math.min(w, h) * 0.045), nr = Math.round(Math.min(w, h) * 0.04);
+    const paper = '#ffffff';
+    c.save(); c.shadowColor = 'rgba(0,0,0,0.38)'; c.shadowBlur = Math.round(w * 0.06); c.shadowOffsetY = Math.round(w * 0.022);
+    fzHub_passPath(c, x, y, w, h, rad, vert, n, nr, slot); c.fillStyle = paper; c.fill('evenodd'); c.restore();
+    r._tr('fill', { x, y, w, h, color: paper });
+    // the stub: tinted, clipped to the pass outline
+    c.save(); fzHub_passPath(c, x, y, w, h, rad, vert, n, nr, slot); c.clip('evenodd');
+    if (vert) r.rect(x, n, w, y + h - n, stubFill); else r.rect(n, y, x + w - n, h, stubFill);
+    c.restore();
+    // the perforation
+    c.save(); c.setLineDash([Math.max(6, nr * 0.35), Math.max(6, nr * 0.35)]); c.strokeStyle = mpMix(stubFill, P.deep, 0.28); c.lineWidth = Math.max(2, nr * 0.09);
+    c.beginPath(); if (vert) { c.moveTo(x + nr * 1.5, n); c.lineTo(x + w - nr * 1.5, n); } else { c.moveTo(n, y + nr * 1.5); c.lineTo(n, y + h - nr * 1.5); }
+    c.stroke(); c.restore();
+}
+// A barcode, deterministic, in deep ink.
+function fzHub_barcode(r, x, y, w, h, color) {
+    const pat = [2, 1, 1, 3, 1, 2, 1, 1, 2, 3, 1, 1, 2, 1, 3, 1, 1, 2, 1, 2, 3, 1, 1, 2, 1, 1, 3, 2, 1, 1, 2, 1];
+    const total = pat.reduce((s, n, i) => s + n + (i % 2 ? 0 : 0), 0) + pat.length * 1.2;
+    const u = w / total; let xx = x;
+    const c = r.ctx; c.save(); c.fillStyle = color;
+    pat.forEach((n, i) => { if (i % 2 === 0) c.fillRect(xx, y, n * u, h); xx += n * u + u * 1.2; });
+    c.restore();
+}
+// Ticks list for the stub.
+function fzHub_ticks(r, items, x, y, w, size, P, draw) {
+    items = items.filter(t => String(t || '').trim());
+    const f = { family: 'Roboto', weight: '500', size }, d = Math.round(size * 1.15), gap = Math.round(size * 0.55);
+    const ink = mpReadable(mpMix(P.deep, '#000000', 0.3), '#ffffff', 7);
+    let yy = y;
+    items.forEach((t, i) => {
+        const lines = r.wrap(String(t), f, w - d - size * 0.6).slice(0, 2), h = Math.max(d, lines.length * size * 1.28);
+        if (draw !== false) {
+            fzHub_disc(r, x, yy + (Math.min(h, size * 1.28) - d) / 2, d, P.gold || P.plum);
+            r.drawIconPath('M5 12l5 5L20 7', x + d * 0.2, yy + (Math.min(h, size * 1.28) - d) / 2 + d * 0.2, d * 0.6, P.gold ? mpReadable(P.deep, P.gold, 4.5) : '#ffffff', 3);
+            r.drawLines(lines, f, x + d + size * 0.6, yy, w - d - size * 0.6, { color: ink, lineHeight: 1.28 });
+        }
+        yy += h + (i < items.length - 1 ? gap : 0);
+    });
+    return yy - y;
+}
+function fzHub_label(r, text, x, y, w, size, color, align) {
+    mpTrack(r, Math.round(size * 0.16), () => r.drawLines([String(text || '').toUpperCase()], { family: 'Oswald', weight: '500', size }, x, y, w, { color, align: align || 'left' }));
+}
+FRESH['hub.e'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h, cta = fzHub_cta(P);
+    if (W > H * 1.2) return fzHub_passWide(r, v, a, P, cta);
+    r.linearGradient(0, 0, W, H, [[0, P.deep2], [1, P.deep]], 'bottom');
+    r.radialGlow(W * 0.5, H * 0.45, Math.max(W, H) * 0.6, pRgba(P.plum, 0.4), pRgba(P.plum, 0));
+    if (P.gold) r.radialGlow(W, 0, Math.max(W, H) * 0.45, pRgba(P.gold, 0.14), pRgba(P.gold, 0));
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    mpLogo(r, a, false, pad, top - 6, 56);
+    let y = top + 56 + pV(48);
+    const G = mpGrow(), kz = Math.round(pT(44) * Math.min(G, 1.1));
+    const kicker = String(v.kicker || '').trim();
+    const kH = kicker ? Math.round(kz * 1.1) + pV(26) : 0;
+    const passY = y + kH, passBottom = fy - pV(52), passH = passBottom - passY;
+    // inside the pass
+    const ip = Math.round(iW * 0.07), pw = iW - ip * 2;
+    const slotH = Math.round(iW * 0.035), slotTop = Math.round(ip * 0.55), lz = Math.round(pT(20) * Math.min(G, 1.08));
+    const hz = Math.round(pT(19) * Math.min(G, 1.08)), hv = Math.round(pT(30) * Math.min(G, 1.08)), tz = Math.round(pT(26) * Math.min(G, 1.08));
+    const items = [v.i1, v.i2, v.i3];
+    let tickItems = items, ticksH = fzHub_ticks(r, items, 0, 0, pw * 0.62, tz, P, false);
+    const holderH = hz + Math.round(hv * 0.5) + hv + Math.round(hv * 0.3);
+    const fixed = () => slotTop + slotH + Math.round(ip * 0.7) + lz + pV(24) + pV(36) + holderH + ip * 0.8 + (ticksH ? ip * 0.8 + ticksH : Math.round(ip * 2.2)) + ip;
+    let hf = mpHeadMeasure(r, v.head, pw, Math.max(pV(110), passH - fixed()), Math.round(pT(92) * G), 40);
+    if (hf.size < pT(50) && ticksH) { tickItems = items.slice(0, 2); ticksH = fzHub_ticks(r, tickItems, 0, 0, pw * 0.62, tz, P, false); hf = mpHeadMeasure(r, v.head, pw, Math.max(pV(110), passH - fixed()), Math.round(pT(92) * G), 40); }
+    // spare height goes into the pass's breathing room, split above and below the headline
+    const spare = Math.max(0, passH - fixed() - hf.totalH);
+    if (kicker) r.drawLines([kicker], { family: 'Newsreader', weight: '600', size: kz }, pad, y, iW, { color: P.onDark });
+    const px = pad, pwid = iW;
+    let yy = passY + slotTop + slotH + Math.round(ip * 0.7) + spare * 0.25;
+    const headY = yy + lz + pV(24);
+    const holderY = headY + hf.totalH + pV(36) + spare * 0.35;
+    const perfY = Math.round(holderY + holderH + ip * 0.8 + spare * 0.2);
+    const stubFill = mpMix('#ffffff', P.deep, 0.06);
+    fzHub_passBody(r, px, passY, pwid, passH, P, true, perfY, { x: px + pwid / 2 - pwid * 0.08, y: passY + slotTop, w: pwid * 0.16, h: slotH }, stubFill);
+    const ink = mpReadable(mpMix(P.deep, '#000000', 0.3), '#ffffff', 7), muted = mpReadable(mpMix(P.deep, '#8a8f98', 0.6), '#ffffff', 4.6);
+    const acc = mpReadable(P.gold ? P.deep : P.plum, '#ffffff', 4.5);
+    // eyebrow row
+    fzHub_label(r, v.pill, px + ip, yy, pw * 0.62, lz, acc);
+    fzHub_label(r, v.brand, px + ip, yy, pw, lz, muted, 'right');
+    // the headline
+    mpHead(r, v.head, px + ip, headY, fzHub_balance(r, v.head, pw, hf), hf.totalH + 2, ink, hf.size, hf.size);
+    // holder | price
+    const colA = Math.round(pw * 0.6);
+    fzHub_label(r, v.holderLabel, px + ip, holderY, colA, hz, muted);
+    fzHub_label(r, v.priceLabel, px + ip + colA + pw * 0.06, holderY, pw - colA - pw * 0.06, hz, muted);
+    const vy = holderY + hz + Math.round(hv * 0.5);
+    r.drawLines([String(v.holder || '')], { family: 'Newsreader', weight: '500', size: hv }, px + ip, vy, colA - ip * 0.5, { color: muted });
+    r.strokeLine(px + ip, vy + hv * 1.22, px + ip + colA - ip * 0.4, vy + hv * 1.22, mpMix('#ffffff', P.deep, 0.35), 2);
+    r.drawLines([String(v.price || '')], { family: 'Roboto', weight: '700', size: hv }, px + ip + colA + pw * 0.06, vy, pw - colA - pw * 0.06, { color: ink });
+    // the stub
+    const stubTop = perfY + Math.round(ip * 0.8), stubH = passY + passH - stubTop - ip;
+    if (ticksH) fzHub_ticks(r, tickItems, px + ip, stubTop + Math.max(0, (stubH - ticksH) / 2), pw * 0.62, tz, P);
+    const bcW = pw * 0.3, bcH = Math.min(stubH, Math.round(pw * 0.16));
+    fzHub_barcode(r, px + ip + pw - bcW, stubTop + (stubH - bcH) / 2, bcW, bcH, P.deep);
+    mpFooter(r, v, pad, fy, iW, btnSize, cta, P.onDarkSub, 'Join the community');
+};
+function fzHub_passWide(r, v, a, P, cta) {
+    const W = r.w, H = r.h, pad = 60, colW = Math.round(W * 0.38);
+    r.linearGradient(0, 0, W, H, [[0, P.deep2], [1, P.deep]], 'bottom');
+    r.radialGlow(W * 0.72, H * 0.5, W * 0.5, pRgba(P.plum, 0.4), pRgba(P.plum, 0));
+    mpLogo(r, a, false, pad, pad - 8, 46);
+    const btnSize = 24, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    let y = pad + 46 + 34;
+    const kicker = String(v.kicker || '').trim(), kz = 34;
+    const hf = mpHeadMeasure(r, v.head, colW, Math.max(80, fy - 30 - y - (kicker ? kz + 16 : 0)), 50, 26);
+    const stack = (kicker ? kz * 1.1 + 16 : 0) + hf.totalH;
+    y += Math.max(0, (fy - 30 - y - stack) * 0.5);
+    if (kicker) { r.drawLines([kicker], { family: 'Newsreader', weight: '600', size: kz }, pad, y, colW, { color: P.onDark }); y += kz * 1.1 + 16; }
+    mpHead(r, v.head, pad, y, fzHub_balance(r, v.head, colW, hf), hf.totalH + 2, P.onDark, hf.size, hf.size);
+    mpFooter(r, v, pad, fy, colW, btnSize, cta, P.onDarkSub, 'Join the community');
+    // the pass, landscape: main part left, stub right, perforation between
+    const px = pad + colW + 50, pw = W - pad - px, ph = Math.min(H - 150, Math.round(pw * 0.62)), py = Math.round((H - ph) / 2 + 14);
+    const perfX = Math.round(px + pw * 0.68), ip = Math.round(ph * 0.1);
+    const stubFill = mpMix('#ffffff', P.deep, 0.06);
+    fzHub_passBody(r, px, py, pw, ph, P, false, perfX, { x: px + ip * 0.45, y: py + ph / 2 - ph * 0.09, w: Math.round(ph * 0.035) * 2, h: ph * 0.18 }, stubFill);
+    const ink = mpReadable(mpMix(P.deep, '#000000', 0.3), '#ffffff', 7), muted = mpReadable(mpMix(P.deep, '#8a8f98', 0.6), '#ffffff', 4.6);
+    const acc = mpReadable(P.gold ? P.deep : P.plum, '#ffffff', 4.5);
+    const mx = px + ip * 2.0, mw = perfX - mx - ip * 0.8;
+    let yy = py + ip;
+    fzHub_label(r, v.pill, mx, yy, mw, 15, acc); yy += 15 + 14;
+    const tf = mpHeadMeasure(r, v.brand, mw, ph * 0.3, 44, 24);
+    mpTrack(r, 1, () => r.drawLines(tf.lines, { family: 'Oswald', weight: '700', size: tf.size }, mx, yy, mw, { color: ink, lineHeight: 1.04 }));
+    yy += tf.totalH + 16;
+    // holder line at the bottom of the main part; what's inside, between
+    const hy = py + ph - ip - 15 - 10 - 24 - 8;
+    const wItems = [v.i1, v.i2, v.i3];
+    let tz = 18, th = fzHub_ticks(r, wItems, 0, 0, mw, tz, P, false);
+    while (th > hy - yy - 20 && tz > 14) { tz--; th = fzHub_ticks(r, wItems, 0, 0, mw, tz, P, false); }
+    if (th <= hy - yy - 16) fzHub_ticks(r, wItems, mx, yy + (hy - yy - th) / 2 - 4, mw, tz, P);
+    fzHub_label(r, v.holderLabel, mx, hy, mw, 14, muted);
+    r.drawLines([String(v.holder || '')], { family: 'Newsreader', weight: '500', size: 22 }, mx, hy + 14 + 10, mw, { color: muted });
+    r.strokeLine(mx, hy + 14 + 10 + 29, mx + mw, hy + 14 + 10 + 29, mpMix('#ffffff', P.deep, 0.35), 2);
+    // stub: price + barcode
+    const sx = perfX + ip * 0.6, sw = px + pw - sx - ip * 0.6;
+    fzHub_label(r, v.priceLabel, sx, py + ip, sw, 14, muted);
+    const pf = mpHeadMeasure(r, v.price, sw, ph * 0.32, 30, 16);
+    mpTrack(r, 1, () => r.drawLines(pf.lines, { family: 'Oswald', weight: '700', size: pf.size }, sx, py + ip + 14 + 10, sw, { color: ink, lineHeight: 1.04 }));
+    fzHub_barcode(r, sx, py + ph - ip - ph * 0.2, sw, ph * 0.2, P.deep);
+}
+
+// ---- resources -------------------------------------------------------------------------------------------
+// ===================== RESOURCES — fresh directions, December 2026 =====================
+//   resources.d  The Folder         light — a drawn file folder: a tab naming the resource type, the
+//                                           pages peeking out of it, and a label on the front carrying
+//                                           the resource title like a labelled document.
+//   resources.e  The Download Card  dark  — a download UI card: a file icon, the resource title as the
+//                                           file name, a finished progress bar, a FREE pill, what is
+//                                           inside listed as files, and a download button.
+// No people, ever (the Resources rule): every piece of artwork is drawn with canvas shapes.
+// Every colour comes from mpPal()/pSolid so another Brand Kit still renders legibly.
+
+function fzRs_shadow(r, a, blur, dy) { const c = r.ctx; c.shadowColor = 'rgba(0,0,0,' + a + ')'; c.shadowBlur = blur; c.shadowOffsetY = dy; }
+function fzRs_noShadow(r) { const c = r.ctx; c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0; }
+function fzRs_accent(P, bg) { return pSolid(bg, P.plum, P.deep); }
+
+// ---- resources.d — THE FOLDER -----------------------------------------------------------------
+// Draw the folder into the box (x, y, w, h). All fills first; the label's copy last, so nothing is
+// ever painted over text. Returns nothing.
+function fzRs_folder(r, v, P, x, y, w, h, opt) {
+    const c = r.ctx, k = opt.k || 1;
+    const back = mpMix(P.deep, '#ffffff', 0.2), front = P.deep, acc = fzRs_accent(P, '#ffffff');
+    const tabH = Math.round(62 * k), rad = Math.round(22 * k);
+    const tabF = { family: 'Oswald', weight: '500', size: Math.round(25 * k) };
+    const tabT = String(v.tab || '').toUpperCase();
+    const tabW = Math.min(w * 0.6, mpTrack(r, Math.round(tabF.size * 0.14), () => r.textWidth(tabT, tabF)) + Math.round(76 * k));
+    const bodyY = y + tabH;
+    // back panel + its tab
+    fzRs_shadow(r, 0.22, Math.round(40 * k), Math.round(18 * k));
+    r.fillRoundRect(x, bodyY, w, h - tabH, rad, back);
+    fzRs_noShadow(r);
+    r.fillRoundRect(x + Math.round(w * 0.05), y, tabW, tabH + rad, { tl: Math.round(16 * k), tr: Math.round(16 * k), br: 0, bl: 0 }, back);
+    // the pages peeking out: one behind (tinted, tilted), one in front with lines and ticks
+    // the label decides how tall the front panel must be; the pages get whatever is left above it
+    const lp = Math.round(30 * k), lx = x + Math.round(w * 0.08), lw = Math.round(w * 0.84), lm = Math.round(30 * k);
+    const ltw = lw - lp * 2 - Math.round(12 * k);
+    let tz = opt.tz, sz = opt.sz, tf, subL, lh;
+    for (;;) {
+        tf = mpHeadMeasure(r, v.coverTitle, ltw, tz * 2.3, tz, Math.round(tz * 0.6), 1.04);
+        subL = String(v.coverSub || '').trim() ? r.wrap(String(v.coverSub), { family: 'Roboto', weight: '400', size: sz }, ltw).slice(0, 2) : [];
+        lh = lp + tf.totalH + (subL.length ? Math.round(sz * 0.7) + subL.length * sz * 1.35 : 0) + lp;
+        if (lh + lm * 2 <= (h - tabH) * 0.66 || tz <= 20) break;
+        tz -= 2; sz = Math.max(14, sz - 1);
+    }
+    const frontTop = Math.min(bodyY + Math.round((h - tabH) * opt.reveal), Math.round(y + h - lh - lm * 2));
+    const docX = x + Math.round(w * 0.09), docW = Math.round(w * 0.82), docY = bodyY + Math.round(26 * k);
+    c.save(); c.translate(docX + docW / 2, frontTop); c.rotate(3.2 * Math.PI / 180);
+    r.fillRoundRect(-docW / 2 + Math.round(18 * k), -(frontTop - docY) - Math.round(6 * k), docW - Math.round(30 * k), frontTop - docY + Math.round(40 * k), Math.round(10 * k), mpMix('#ffffff', P.deep, 0.12));
+    c.restore();
+    fzRs_shadow(r, 0.18, Math.round(16 * k), Math.round(4 * k));
+    r.fillRoundRect(docX, docY, docW, frontTop - docY + Math.round(40 * k), Math.round(10 * k), '#ffffff');
+    fzRs_noShadow(r);
+    // ruled rows with tick boxes on the visible part of the page
+    const rowH = Math.round(44 * k), box = Math.round(20 * k);
+    for (let ry = docY + Math.round(30 * k), i = 0; ry + box < frontTop - Math.round(10 * k); ry += rowH, i++) {
+        const bx = docX + Math.round(30 * k);
+        r.fillRoundRect(bx, ry, box, box, Math.round(5 * k), i < 3 ? acc.fill : mpMix('#ffffff', P.deep, 0.16));
+        if (i < 3) r.drawIconPath('M5 12l5 5L20 7', bx + box * 0.12, ry + box * 0.12, box * 0.76, '#ffffff', 3.4);
+        const lw = docW - Math.round(100 * k) - ((i * 37) % 4) * Math.round(36 * k);
+        r.fillRoundRect(bx + box + Math.round(18 * k), ry + box * 0.3, lw, Math.round(box * 0.4), Math.round(box * 0.2), mpMix('#ffffff', P.deep, 0.14));
+    }
+    // front panel
+    fzRs_shadow(r, 0.28, Math.round(30 * k), Math.round(-4 * k));
+    r.fillRoundRect(x, frontTop, w, y + h - frontTop, rad, front);
+    fzRs_noShadow(r);
+    r.fillRoundRect(x + rad, frontTop + Math.round(10 * k), w - rad * 2, 2, 1, mpMix(front, '#ffffff', 0.14));
+    // the label: white, a brand strip down its left edge
+    const panelH = y + h - frontTop;
+    const ly = frontTop + Math.max(lm, (panelH - lh) / 2);
+    r.fillRoundRect(lx, ly, lw, lh, Math.round(12 * k), '#ffffff');
+    r.fillRoundRect(lx, ly, Math.round(12 * k), lh, { tl: Math.round(12 * k), bl: Math.round(12 * k), tr: 0, br: 0 }, acc.fill);
+    // copy last
+    if (tabT) mpEyebrow(r, tabT, x + Math.round(w * 0.05), y + (tabH - tabF.size) / 2 + 2, tabW, '#ffffff', tabF.size, 'center');
+    const ink = mpReadable(P.ink, '#ffffff', 7), muted = mpReadable(P.muted, '#ffffff', 4.5);
+    mpTrack(r, 1, () => r.drawLines(tf.lines, { family: 'Oswald', weight: '700', size: tf.size }, lx + lp + Math.round(12 * k), ly + lp, lw - lp * 2 - Math.round(12 * k), { color: ink, lineHeight: 1.04 }));
+    if (subL.length) r.drawLines(subL, { family: 'Roboto', weight: '400', size: sz }, lx + lp + Math.round(12 * k), ly + lp + tf.totalH + Math.round(sz * 0.7), lw - lp * 2 - Math.round(12 * k), { color: muted, lineHeight: 1.35 });
+    return { labelBottom: ly + lh, panelBottom: y + h };
+}
+FRESH['resources.d'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzRs_folderWide(r, v, a, P);
+    r.fillBg(P.paper);
+    const pad = pPad(), iW = W - pad * 2, top = pTop(), G = mpGrow();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    mpLogo(r, a, true, pad, top - 6, 56);
+    let y = top + 56 + pV(56);
+    const pz = pT(22), pillH = Math.round(pz * 2.1);
+    const room = fy - pV(60) - y;
+    const folderMin = Math.round(room * 0.7);
+    const hf = mpHeadMeasure(r, v.head, iW, Math.max(pV(90), room - folderMin - pillH - pV(26) - pV(52)), Math.round(pT(90) * G), 44, 1.02);
+    const acc = fzRs_accent(P, P.paper);
+    mpPill(r, v.pill, pad, y, pz, acc.fill, acc.on); y += pillH + pV(26);
+    mpHead(r, v.head, pad, y, iW, hf.totalH + 2, P.ink, hf.size, hf.size, 1.02); y += hf.totalH + pV(52);
+    const fh = Math.min(fy - pV(60) - y, Math.round(iW * 1.05));
+    const fyy = y + Math.max(0, (fy - pV(60) - y - fh) / 2);
+    const k = Math.max(0.9, Math.min(1.35, fh / 560));
+    fzRs_folder(r, v, P, pad, fyy, iW, fh, { k, reveal: 0.44, tz: Math.round(pT(46) * G), sz: Math.round(pT(27) * G) });
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaLight, P.muted, 'Download free');
+};
+function fzRs_folderWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 60, colW = Math.round(W * 0.42);
+    r.fillBg(P.paper);
+    mpLogo(r, a, true, pad, 40, 42);
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - 44 - btnH;
+    let y = 40 + 42 + 40;
+    const acc = fzRs_accent(P, P.paper);
+    const p = mpPill(r, v.pill, pad, y, 17, acc.fill, acc.on); y += p.h + 22;
+    const hf = mpHead(r, v.head, pad, y, colW, Math.max(80, fy - 34 - y), P.ink, 76, 34, 1.02);
+    void hf;
+    mpButton(r, v.cta || 'Download free', pad, fy, btnSize, P.ctaLight, { maxW: colW });
+    const fx = pad + colW + 50, fw = W - pad - fx, fh = H - 44 - 64;
+    fzRs_folder(r, v, P, fx, 64, fw, fh, { k: 0.82, reveal: 0.36, tz: 34, sz: 19 });
+    if (String(v.url || '').trim()) r.drawLines([String(v.url)], { family: 'Roboto', weight: '500', size: 18 }, pad, fy + (btnH - 18) / 2 + 1, colW, { color: P.muted, align: 'right' });
+}
+
+// ---- resources.e — THE DOWNLOAD CARD ------------------------------------------------------------
+// A file icon: a page with a folded corner and grid rows, and a round download badge on its corner.
+function fzRs_fileIcon(r, P, x, y, w, h) {
+    const c = r.ctx, fold = Math.round(w * 0.3), fill = fzRs_accent(P, '#ffffff').fill;
+    c.save(); c.beginPath();
+    c.moveTo(x + 8, y); c.lineTo(x + w - fold, y); c.lineTo(x + w, y + fold); c.lineTo(x + w, y + h - 8);
+    c.quadraticCurveTo(x + w, y + h, x + w - 8, y + h); c.lineTo(x + 8, y + h); c.quadraticCurveTo(x, y + h, x, y + h - 8);
+    c.lineTo(x, y + 8); c.quadraticCurveTo(x, y, x + 8, y); c.closePath();
+    c.fillStyle = fill; c.fill();
+    c.beginPath(); c.moveTo(x + w - fold, y); c.lineTo(x + w - fold, y + fold - 6); c.quadraticCurveTo(x + w - fold, y + fold, x + w - fold + 6, y + fold); c.lineTo(x + w, y + fold); c.closePath();
+    c.fillStyle = mpMix(fill, '#ffffff', 0.4); c.fill();
+    c.restore();
+    r._tr('fill', { x, y, w, h, color: fill });
+    // grid rows (a spreadsheet, a template)
+    const gx = x + w * 0.18, gw = w * 0.64, rowH = h * 0.1;
+    for (let i = 0; i < 4; i++) {
+        const gy = y + h * 0.42 + i * rowH * 1.35;
+        c.save(); c.fillStyle = mpMix(fill, '#ffffff', 0.55); c.fillRect(gx, gy, gw * (i === 0 ? 1 : 0.32), rowH * 0.6);
+        if (i) c.fillRect(gx + gw * 0.4, gy, gw * 0.6, rowH * 0.6);
+        c.restore();
+    }
+    // the download badge
+    const d = Math.round(w * 0.62), bx = x + w - d * 0.62, by = y + h - d * 0.62;
+    c.save(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(bx + d / 2, by + d / 2, d / 2 + 5, 0, Math.PI * 2); c.fill();
+    c.fillStyle = P.deep; c.beginPath(); c.arc(bx + d / 2, by + d / 2, d / 2, 0, Math.PI * 2); c.fill(); c.restore();
+    r.drawIconPath('M12 5v10M7 11l5 5 5-5M6 19h12', bx + d * 0.2, by + d * 0.18, d * 0.6, '#ffffff', 2.6);
+}
+// The progress row: a finished bar, a tick + status on the left, the FREE pill on the right.
+function fzRs_progress(r, v, P, x, y, w, sz, draw) {
+    const pz = Math.round(sz * 0.72), pillH = Math.round(pz * 2.1), rowH = Math.max(pillH, sz * 1.2);
+    const barH = Math.max(8, Math.round(sz * 0.32)), h = rowH + Math.round(sz * 0.6) + barH;
+    if (draw === false) return h;
+    const acc = fzRs_accent(P, '#ffffff');
+    const st = String(v.status || '').trim();
+    if (st) {
+        const ic = Math.round(sz * 1.05);
+        r.fillRoundRect(x, y + (rowH - ic) / 2, ic, ic, ic / 2, mpMix('#ffffff', acc.fill, 0.14));
+        r.drawIconPath('M5 12l5 5L20 7', x + ic * 0.2, y + (rowH - ic) / 2 + ic * 0.2, ic * 0.6, mpReadable(acc.fill, '#ffffff', 3), 3);
+        r.drawLines([st], { family: 'Roboto', weight: '500', size: sz }, x + ic + Math.round(sz * 0.45), y + (rowH - sz) / 2, w * 0.66, { color: mpReadable(P.ink, '#ffffff', 7) });
+    }
+    if (String(v.pill || '').trim()) {
+        const t = String(v.pill).toUpperCase(), f = { family: 'Oswald', weight: '500', size: pz };
+        const pw = mpTrack(r, Math.round(pz * 0.1), () => r.textWidth(t, f)) + Math.round(pz * 0.85) * 2;
+        mpPill(r, v.pill, x + w - pw, y + (rowH - pillH) / 2, pz, acc.fill, acc.on);
+    }
+    const by = y + rowH + Math.round(sz * 0.6);
+    r.fillRoundRect(x, by, w, barH, barH / 2, mpMix('#ffffff', P.deep, 0.1));
+    r.fillRoundRect(x, by, w, barH, barH / 2, acc.fill);
+    return h;
+}
+// What is inside, as a file list: a small page glyph, the name, a hairline between rows.
+function fzRs_files(r, items, P, x, y, w, sz, draw) {
+    items = items.filter(t => String(t || '').trim());
+    const f = { family: 'Roboto', weight: '500', size: sz }, ic = Math.round(sz * 1.1), gap = Math.round(sz * 0.62);
+    const ink = mpReadable(P.ink, '#ffffff', 7), glyph = mpReadable(P.muted, '#ffffff', 3);
+    let yy = y;
+    items.forEach((t, i) => {
+        const lines = r.wrap(String(t), f, w - ic - Math.round(sz * 0.7)).slice(0, 2);
+        const h = Math.max(ic, lines.length * sz * 1.3);
+        if (draw !== false) {
+            r.drawIconPath('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5', x, yy + (h - ic) / 2, ic, glyph, 2);
+            r.drawLines(lines, f, x + ic + Math.round(sz * 0.7), yy + (h - lines.length * sz * 1.3) / 2, w - ic - Math.round(sz * 0.7), { color: ink, lineHeight: 1.3 });
+            if (i < items.length - 1) r.strokeLine(x, yy + h + gap, x + w, yy + h + gap, mpMix('#ffffff', P.deep, 0.1), 2);
+        }
+        yy += h + (i < items.length - 1 ? gap * 2 : 0);
+    });
+    return yy - y;
+}
+// The card's own button: the label with a download arrow, full width.
+function fzRs_dlButton(r, text, x, y, w, size, fill, on) {
+    const t = String(text || '').replace(/\s*[→>]+\s*$/, '').toUpperCase();
+    const h = Math.round(size * 2.35), f = { family: 'Oswald', weight: '700', size }, ic = Math.round(size * 1.05);
+    r.fillRoundRect(x, y, w, h, Math.round(h * 0.22), fill);
+    const tw = Math.min(mpTrack(r, 1.5, () => r.textWidth(t, f)), w - ic - size * 2);
+    const x0 = x + (w - tw - ic - Math.round(size * 0.5)) / 2;
+    r.drawIconPath('M12 4v11M7 10l5 5 5-5M5 20h14', x0, y + (h - ic) / 2, ic, on, 2.6);
+    r.as('cta', () => mpTrack(r, 1.5, () => r.drawLines([t], f, x0 + ic + Math.round(size * 0.5), y + (h - size) / 2 + 1, tw + 6, { color: on })));
+    return h;
+}
+FRESH['resources.e'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzRs_cardWide(r, v, a, P);
+    mpHero(r, P, { x: 0, y: 0 });
+    const pad = pPad(), iW = W - pad * 2, top = pTop(), G = mpGrow();
+    mpLogo(r, a, false, pad, top - 6, 56);
+    let y = top + 56 + pV(48);
+    const eb = pT(24);
+    mpEyebrow(r, v.eyebrow, pad, y, iW, P.accDark, eb);
+    y += eb + pV(40);
+    const urlOn = String(v.url || '').trim(), uz = pT(24);
+    const bottom = H - pad - pSafeB() - (urlOn ? uz + pV(28) : 0);
+    // the card and its contents, measured first
+    const avail = bottom - y, cW = iW;
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35);
+    // measure at full size; step everything down together until the file list fits, and only drop
+    // the list (one message, one button) when even the smallest step cannot hold it
+    let L = null;
+    for (const sc of [1, 0.92, 0.85, 0.78, 0]) {
+        const k = sc || 0.78, showFiles = sc > 0;
+        const cp = Math.round(pT(48) * k), inW = cW - cp * 2;
+        const icW = Math.round(pT(104) * G * k), icH = Math.round(icW * 1.25);
+        const sz = Math.round(pT(28) * G * k), fz = Math.round(pT(28) * G * k), pz = Math.round(pT(26) * G * k);
+        const textW = inW - icW - Math.round(cp * 0.7);
+        const sub = mpBody(r, v.sub, 0, 0, textW, sz, P.muted, 3, '400', false);
+        const prog = fzRs_progress(r, v, P, 0, 0, inW, pz, false);
+        const files = showFiles ? fzRs_files(r, [v.i1, v.i2, v.i3], P, 0, 0, inW, fz, false) : 0;
+        const gap = Math.round(pV(36) * k);
+        const hf = mpHeadMeasure(r, v.head, textW, Math.max(icH - sub - pV(14), pV(110)), Math.round(pT(64) * G), 34, 1.02);
+        const topH = Math.max(icH, hf.totalH + pV(14) + sub);
+        const cardH = cp + topH + gap + prog + gap + (showFiles ? files + gap : 0) + btnH + cp;
+        L = { cp, inW, icW, icH, sz, fz, pz, textW, sub, prog, files, gap, hf, topH, cardH, showFiles };
+        if (cardH <= avail) break;
+    }
+    const { cp, inW, icW, icH, sz, fz, pz, textW, sub, prog, files, gap, hf, topH, showFiles } = L;
+    const cardH = Math.min(avail, L.cardH);
+    const cy = y + Math.max(0, (avail - cardH) / 2);
+    fzRs_shadow(r, 0.4, 60, 26);
+    r.fillRoundRect(pad, cy, cW, cardH, 30, '#ffffff');
+    fzRs_noShadow(r);
+    let yy = cy + cp;
+    const cx = pad + cp;
+    fzRs_fileIcon(r, P, cx, yy + (topH - icH) / 2, icW, icH);
+    const tx = cx + icW + Math.round(cp * 0.7);
+    let ty = yy + (topH - hf.totalH - pV(14) - sub) / 2;
+    mpHead(r, v.head, tx, ty, textW, hf.totalH + 2, mpReadable(P.ink, '#ffffff', 7), hf.size, hf.size, 1.02);
+    ty += hf.totalH + pV(14);
+    mpBody(r, v.sub, tx, ty, textW, sz, mpReadable(P.muted, '#ffffff', 4.5), 3);
+    yy += topH + gap;
+    fzRs_progress(r, v, P, cx, yy, inW, pz); yy += prog + gap;
+    if (showFiles) { fzRs_files(r, [v.i1, v.i2, v.i3], P, cx, yy, inW, fz); yy += files + gap; }
+    const acc = fzRs_accent(P, '#ffffff');
+    fzRs_dlButton(r, v.cta || 'Download free', cx, cy + cardH - cp - btnH, inW, btnSize, acc.fill, acc.on);
+    if (urlOn) r.drawLines([String(v.url)], { family: 'Roboto', weight: '500', size: uz }, pad, cy + cardH + pV(28), iW, { color: P.onDarkSub, align: 'center' });
+};
+function fzRs_cardWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 60, colW = Math.round(W * 0.36);
+    mpHero(r, P, { x: 0, y: 0 });
+    mpLogo(r, a, false, pad, 40, 42);
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35);
+    // the line beside the card: the sub, large, since the title lives on the card; the group centred
+    const sf = r.fitFontSize(String(v.sub || ''), { family: 'Roboto', weight: '500' }, colW, 150, 1.3, { max: 34, min: 22 });
+    const grp = 18 + 22 + sf.totalH + 34 + btnH;
+    let y = Math.max(40 + 42 + 36, (H - grp) / 2 + 20);
+    mpEyebrow(r, v.eyebrow, pad, y, colW, P.accDark, 18); y += 18 + 22;
+    r.drawLines(sf.lines, { family: 'Roboto', weight: '500', size: sf.size }, pad, y, colW, { color: P.onDark, lineHeight: 1.3 }); y += sf.totalH + 34;
+    mpButton(r, v.cta || 'Download free', pad, y, btnSize, P.ctaDark, { maxW: colW });
+    // the card
+    const cx0 = pad + colW + 48, cW = W - pad - cx0, cp = 30, inW = cW - cp * 2;
+    const icW = 78, icH = 98, textW = inW - icW - 24;
+    const hf = mpHeadMeasure(r, v.head, textW, icH, 46, 26, 1.02);
+    const prog = fzRs_progress(r, v, P, 0, 0, inW, 19, false);
+    const files = fzRs_files(r, [v.i1, v.i2, v.i3], P, 0, 0, inW, 19, false);
+    const topH = Math.max(icH, hf.totalH);
+    let showFiles = true, cardH = cp + topH + 24 + prog + 26 + files + cp;
+    if (cardH > H - 72) { showFiles = false; cardH = cp + topH + 24 + prog + cp; }
+    const cy = (H - cardH) / 2 + 8;
+    fzRs_shadow(r, 0.4, 50, 22);
+    r.fillRoundRect(cx0, cy, cW, cardH, 24, '#ffffff');
+    fzRs_noShadow(r);
+    let yy = cy + cp; const cx = cx0 + cp;
+    fzRs_fileIcon(r, P, cx, yy + (topH - icH) / 2, icW, icH);
+    mpHead(r, v.head, cx + icW + 24, yy + (topH - hf.totalH) / 2, textW, hf.totalH + 2, mpReadable(P.ink, '#ffffff', 7), hf.size, hf.size, 1.02);
+    yy += topH + 24;
+    fzRs_progress(r, v, P, cx, yy, inW, 19); yy += prog + 26;
+    if (showFiles) fzRs_files(r, [v.i1, v.i2, v.i3], P, cx, yy, inW, 19);
+    if (String(v.url || '').trim()) r.drawLines([String(v.url)], { family: 'Roboto', weight: '500', size: 18 }, cx0, cy + cardH + 16, cW, { color: P.onDarkSub, align: 'right' });
+}
+
+// ---- solutions -------------------------------------------------------------------------------------------
+// ===================== SOLUTIONS — fresh directions, December 2026 =====================
+//   solutions.d  The Toolkit Grid  — a curated stack drawn as app tiles (monogram, index, one-word
+//                                    category, tool name) under a headline; 2x2, 2x3 on Story.
+//   solutions.e  Problem → Tool     — two-tone split: the pain in a serif voice on paper, an arrow
+//                                    disc on the seam, the tool that fixes it big on the brand dark.
+// Every colour comes from mpPal()/PC so another Brand Kit still renders legibly.
+
+// Largest size (<= max) at which `text` fits w x maxH in `font`, never breaking a word.
+function fzSol_fit(r, text, font, w, maxH, max, min, lh) {
+    const words = String(text || '').split(/\s+/).filter(Boolean);
+    const widest = Math.max(1, ...words.map(t => r.textWidth(t, { ...font, size: 100 })));
+    const cap = Math.max(14, Math.min(max, Math.floor(100 * w * 0.95 / widest)));
+    return r.fitFontSize(String(text || ''), font, w, maxH, lh, { max: cap, min: Math.min(min, cap) });
+}
+function fzSol_items(v, n) {
+    return [v.i1, v.i2, v.i3, v.i4, v.i5, v.i6].filter(s => String(s || '').trim()).slice(0, n).map(s => {
+        const p = String(s).split('|');
+        return { name: p[0].trim(), cat: (p[1] || '').trim() };
+    });
+}
+
+// One tool tile: monogram disc + index on top, category over the tool name at the bottom.
+function fzSol_tile(r, P, t, i, x, y, w, h, dark) {
+    const c = r.ctx, rad = Math.round(Math.min(w, h) * 0.1), m = Math.min(w, h);
+    const fill = dark ? P.deep : '#ffffff';
+    r.fillRoundRect(x, y, w, h, rad, fill);
+    if (!dark) { c.save(); r.roundRectPath(x + 1, y + 1, w - 2, h - 2, rad); c.strokeStyle = P.line; c.lineWidth = 2; c.stroke(); c.restore(); }
+    const tp = Math.round(m * 0.11), iw = w - tp * 2;
+    const d = Math.round(m * 0.25), disc = dark ? P.plum : P.deep;
+    r.fillRoundRect(x + tp, y + tp, d, d, d / 2, disc);
+    const L = (t.name.match(/[A-Za-z0-9]/) || ['•'])[0].toUpperCase();
+    r.drawLines([L], { family: 'Oswald', weight: '700', size: Math.round(d * 0.52) }, x + tp, y + tp + d * 0.235, d, { color: pInk(disc), align: 'center' });
+    const nz = Math.max(16, Math.round(m * 0.075));
+    const sub = dark ? P.onDarkSub : P.muted;
+    r.drawLines([String(i + 1).padStart(2, '0')], { family: 'Roboto', weight: '500', size: nz }, x + tp, y + tp + (d - nz) / 2, iw, { color: sub, align: 'right' });
+    // bottom: category, then the name
+    const ink = dark ? '#ffffff' : P.ink, cz = Math.max(15, Math.round(m * 0.068));
+    const nameRoom = h - tp * 2 - d - Math.round(m * 0.08) - cz - Math.round(m * 0.05);
+    const nf = fzSol_fit(r, t.name, { family: 'Plus Jakarta Sans', weight: '800' }, iw, Math.max(20, nameRoom), Math.round(m * 0.2), 18, 1.08);
+    const ny = y + h - tp - nf.totalH;
+    if (t.cat) mpEyebrow(r, t.cat, x + tp, ny - Math.round(m * 0.05) - cz, iw, dark ? P.onDarkSub : P.accLight, cz);
+    r.drawLines(nf.lines, { family: 'Plus Jakarta Sans', weight: '800', size: nf.size }, x + tp, ny, iw, { color: ink, lineHeight: 1.08 });
+}
+function fzSol_grid(r, P, items, x, y, w, cols, tw, th, g) {
+    items.forEach((t, i) => fzSol_tile(r, P, t, i, x + (i % cols) * (tw + g), y + Math.floor(i / cols) * (th + g), tw, th, i === 0));
+}
+
+FRESH['solutions.d'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzSol_dWide(r, v, a, P);
+    r.fillBg(P.paper);
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    mpLogo(r, a, true, pad, top - 6, 56);
+    const y0 = top + 56 + pV(56), room = fy - pV(52) - y0, G = mpGrow();
+    let items = fzSol_items(v, PG && PG.story ? 6 : 4);
+    if (items.length % 2 && items.length > 2) items = items.slice(0, items.length - 1);
+    const cols = 2, rows = Math.max(1, Math.ceil(items.length / cols)), g = Math.round(iW * 0.03);
+    const tw = Math.round((iW - g) / 2);
+    const eb = pT(26);
+    const hMax = Math.round(pT(84) * G);
+    // the headline gets up to two full lines; the tiles take what is left (between 0.42 and 0.85
+    // of their width); if they would get squashed, the headline gives way first
+    let hf = mpHeadMeasure(r, v.head, iW, Math.round(hMax * 2.1), hMax, 44);
+    const tilesFor = (hh) => Math.floor((room - eb - pV(24) - hh - pV(48) - g * (rows - 1)) / rows);
+    let th = tilesFor(hf.totalH);
+    if (th < tw * 0.42) { hf = mpHeadMeasure(r, v.head, iW, Math.max(pV(60), room - eb - pV(24) - pV(48) - g * (rows - 1) - Math.round(tw * 0.42) * rows), hMax, 30); th = tilesFor(hf.totalH); }
+    th = Math.max(Math.round(tw * 0.36), Math.min(Math.round(tw * 0.85), th));
+    const gridH = () => rows * th + (rows - 1) * g;
+    const stack = eb + pV(24) + hf.totalH + pV(48) + gridH();
+    let y = y0 + Math.max(0, (room - stack) * 0.5);
+    mpEyebrow(r, v.eyebrow, pad, y, iW, P.accLight, eb); y += eb + pV(24);
+    mpHead(r, v.head, pad, y, iW, hf.totalH + 2, P.ink, hf.size, hf.size); y += hf.totalH + pV(48);
+    fzSol_grid(r, P, items, pad, y, iW, cols, tw, th, g);
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaLight, P.muted, 'See the toolkit');
+};
+function fzSol_dWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 64, colW = Math.round(W * 0.38);
+    r.fillBg(P.paper);
+    mpLogo(r, a, true, pad, pad - 8, 46);
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    let y = pad + 46 + 40;
+    const eb = 19, room = fy - 34 - y;
+    const hf = mpHeadMeasure(r, v.head, colW, Math.max(70, room - eb - 16), 60, 30);
+    y += Math.max(0, (room - eb - 16 - hf.totalH) * 0.5);
+    mpEyebrow(r, v.eyebrow, pad, y, colW, P.accLight, eb); y += eb + 16;
+    mpHead(r, v.head, pad, y, colW, hf.totalH + 2, P.ink, hf.size, hf.size);
+    mpFooter(r, Object.assign({}, v, { url: '' }), pad, fy, colW, btnSize, P.ctaLight, P.muted, 'See the toolkit');
+    const gx = pad + colW + 52, gw = W - pad - gx, g = 18, gTop = 100, gBot = H - 56 - 26;
+    const items = fzSol_items(v, 4), rows = Math.ceil(items.length / 2) || 1;
+    const tw = Math.round((gw - g) / 2), th = Math.round((gBot - gTop - g * (rows - 1)) / rows);
+    fzSol_grid(r, P, items, gx, gTop, gw, 2, tw, th, g);
+    if (String(v.url || '').trim()) r.drawLines([String(v.url)], { family: 'Roboto', weight: '500', size: 19 }, gx, H - 44 - 19, gw, { color: P.muted, align: 'right' });
+}
+
+// ---- solutions.e — PROBLEM → TOOL ------------------------------------------------------------
+// The arrow disc on the seam, ringed in paper so it reads against both halves.
+function fzSol_arrow(r, P, cx, cy, d, dir) {
+    const ring = Math.round(d * 0.08), c = r.ctx;
+    c.save();
+    c.fillStyle = P.paper; c.beginPath(); c.arc(cx, cy, d / 2 + ring, 0, Math.PI * 2); c.fill();
+    c.fillStyle = P.plum; c.beginPath(); c.arc(cx, cy, d / 2, 0, Math.PI * 2); c.fill();
+    c.restore();
+    const s = d * 0.5, path = dir === 'right' ? 'M5 12h14M13 6l6 6-6 6' : 'M12 5v14M6 13l6 6 6-6';
+    r.drawIconPath(path, cx - s / 2, cy - s / 2, s, pInk(P.plum), 2.6);
+}
+// The supporting line is never cut mid-sentence: it shrinks (to ~78%) to fit its budget instead.
+function fzSol_subFit(r, text, w, size, budget) {
+    let z = size, h = mpBody(r, text, 0, 0, w, z, '#000000', 8, '400', false);
+    while (h > budget && z > Math.round(size * 0.78)) { z--; h = mpBody(r, text, 0, 0, w, z, '#000000', 8, '400', false); }
+    return { size: z, h };
+}
+const fzSol_SERIF = { family: 'Newsreader', weight: '600' };
+
+FRESH['solutions.e'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzSol_eWide(r, v, a, P);
+    r.fillBg(P.paper);
+    const pad = pPad(), iW = W - pad * 2, top = pTop(), G = mpGrow();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    const stageH = H - pSafeT() - pSafeB();
+    const split = Math.round(pSafeT() + stageH * (PG && PG.story ? 0.47 : (PG && PG.k > 1.1 ? 0.5 : 0.46)));
+    const d = pT(112);
+    r.rect(0, split, W, H - split, P.deep);
+    fzSol_arrow(r, P, pad + d / 2, split, d, 'down');
+    mpLogo(r, a, true, pad, top - 6, 56);
+    // top half: the problem
+    const eb = pT(26);
+    const tA = top + 56 + pV(44), tB = split - d / 2 - pV(40), tRoom = tB - tA;
+    const hf = fzSol_fit(r, v.head, fzSol_SERIF, iW, Math.max(pV(90), tRoom - eb - pV(22)), Math.round(pT(84) * G), 34, 1.08);
+    let y = tA + Math.max(0, (tRoom - eb - pV(22) - hf.totalH) * 0.5);
+    mpEyebrow(r, v.eyebrow, pad, y, iW, P.accLight, eb); y += eb + pV(22);
+    r.as('headline', () => r.drawLines(hf.lines, { ...fzSol_SERIF, size: hf.size }, pad, y, iW, { color: P.ink, lineHeight: 1.08 }));
+    // bottom half: the tool
+    const bA = split + d / 2 + pV(40), bB = fy - pV(48), bRoom = bB - bA;
+    const sf = fzSol_subFit(r, v.sub, iW, Math.round(pT(32) * G), Math.round(bRoom * 0.42)), sz = sf.size, sub = sf.h, subLines = 8;
+    const nf = mpHeadMeasure(r, v.name, iW, Math.max(pV(70), bRoom - eb - pV(20) - pV(26) - sub), Math.round(pT(140) * G), 48, 1.0);
+    y = bA + Math.max(0, (bRoom - eb - pV(20) - nf.totalH - pV(26) - sub) * 0.5);
+    mpEyebrow(r, v.pill, pad, y, iW, P.onDarkSub, eb); y += eb + pV(20);
+    mpHead(r, v.name, pad, y, iW, nf.totalH + 2, P.onDark, nf.size, nf.size, 1.0); y += nf.totalH + pV(26);
+    mpBody(r, v.sub, pad, y, iW, sz, P.onDarkSub, subLines);
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaDark, P.onDarkSub, 'Read the review');
+};
+function fzSol_eWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 64, split = Math.round(W * 0.5), d = 84;
+    r.fillBg(P.paper);
+    r.rect(split, 0, W - split, H, P.deep);
+    fzSol_arrow(r, P, split, H * 0.5, d, 'right');
+    mpLogo(r, a, true, pad, pad - 8, 46);
+    // left: the problem
+    const lx = pad, lw = split - d / 2 - 34 - pad, eb = 19;
+    const lA = pad + 46 + 36, lRoom = H - pad - lA;
+    const hf = fzSol_fit(r, v.head, fzSol_SERIF, lw, Math.max(70, lRoom - eb - 16), 54, 26, 1.08);
+    let y = lA + Math.max(0, (lRoom - eb - 16 - hf.totalH) * 0.5);
+    mpEyebrow(r, v.eyebrow, lx, y, lw, P.accLight, eb); y += eb + 16;
+    r.as('headline', () => r.drawLines(hf.lines, { ...fzSol_SERIF, size: hf.size }, lx, y, lw, { color: P.ink, lineHeight: 1.08 }));
+    // right: the tool
+    const rx = split + d / 2 + 34, rw = W - pad - rx;
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    const rA = 104, rRoom = fy - 30 - rA;
+    const sf = fzSol_subFit(r, v.sub, rw, 21, Math.round(rRoom * 0.45)), sub = sf.h, subLines = 8;
+    const nf = mpHeadMeasure(r, v.name, rw, Math.max(50, rRoom - eb - 14 - 16 - sub), 96, 34, 1.0);
+    y = rA + Math.max(0, (rRoom - eb - 14 - nf.totalH - 16 - sub) * 0.5);
+    mpEyebrow(r, v.pill, rx, y, rw, P.onDarkSub, eb); y += eb + 14;
+    mpHead(r, v.name, rx, y, rw, nf.totalH + 2, P.onDark, nf.size, nf.size, 1.0); y += nf.totalH + 16;
+    mpBody(r, v.sub, rx, y, rw, sf.size, P.onDarkSub, subLines);
+    mpFooter(r, v, rx, fy, rw, btnSize, P.ctaDark, P.onDarkSub, 'Read the review');
+}
+
+// ---- feature ---------------------------------------------------------------------------------------------
+// ===================== LATEST INSIGHT (feature) — fresh directions, December 2026 =====================
+//   feature.e  THE HEADLINE POSTER — the article photo full-bleed under a brand duotone + scrim, a giant
+//              headline, a thick accent rule beside the category, one button.
+//   feature.f  THE ARTICLE CARD   — a news-app article card floating on the brand surface: photo,
+//              category tag, title, standfirst, byline and a "read" button, with the feed peeking below.
+// Both take the article photo (a.featured) and draw a composed brand stand-in without one.
+
+// Fit text to a box at the largest size whose LONGEST word still fits the width (a long word must
+// shrink the line, never be broken mid-word).
+function fzFeat_fit(r, text, font, w, maxH, max, min, lh) {
+    const t = String(text || '');
+    const words = t.split(/\s+/).filter(Boolean);
+    const f100 = Object.assign({}, font, { size: 100 });
+    const widest = words.length ? Math.max.apply(null, words.map(x => r.textWidth(x, f100))) : 1;
+    const cap = Math.max(20, Math.min(max, Math.floor(100 * w * 0.95 / widest)));
+    return r.fitFontSize(t, font, w, maxH, lh, { max: cap, min: Math.min(min, cap) });
+}
+// Lines clamped to n, the last one ellipsised if the copy ran on.
+function fzFeat_clamp(r, text, font, w, n) {
+    const lines = String(text || '').trim() ? r.wrap(String(text), font, w) : [];
+    if (lines.length <= n) return lines;
+    const out = lines.slice(0, n);
+    let last = out[n - 1];
+    while (last.length > 1 && r.textWidth(last + '…', font) > w) last = last.replace(/\s*\S+$/, '');
+    out[n - 1] = last.replace(/[,.;:\s]+$/, '') + '…';
+    return out;
+}
+// A brand stand-in for the article photo: the brand gradient with quiet drawn artwork (rings and a
+// rising bar chart), so a design with no photo still looks finished — never an empty frame.
+function fzFeat_art(r, P, x, y, w, h, radii) {
+    const c = r.ctx;
+    c.save();
+    if (radii) { r.roundRectPath(x, y, w, h, radii); c.clip(); }
+    r.linearGradient(x, y, w, h, [[0, P.deep2], [0.55, P.deep], [1, P.plum]], 'br');
+    c.beginPath(); c.rect(x, y, w, h); c.clip();
+    const cx = x + w * 0.86, cy = y + h * 0.18, step = Math.max(w, h) * 0.075;
+    c.lineWidth = Math.max(2, step * 0.05);
+    for (let i = 1; i <= 12; i++) { c.strokeStyle = 'rgba(255,255,255,' + (0.09 - i * 0.005).toFixed(3) + ')'; c.beginPath(); c.arc(cx, cy, step * i, 0, Math.PI * 2); c.stroke(); }
+    const n = 7, bw = w * 0.055, gap = w * 0.028, bx0 = x + w * 0.08, base = y + h * 0.92;
+    for (let i = 0; i < n; i++) {
+        const bh = h * (0.12 + 0.07 * i + (i % 2 ? 0.03 : 0));
+        c.fillStyle = 'rgba(255,255,255,' + (0.05 + i * 0.012).toFixed(3) + ')';
+        c.fillRect(bx0 + i * (bw + gap), base - bh, bw, bh);
+    }
+    c.restore();
+}
+// The photo in brand duotone: greyscale, shadows lifted to the deep brand colour, highlights tinted
+// towards the accent. Keeps any photo on-brand and gives white type a calm surface to sit on.
+function fzFeat_duotone(r, P, img, x, y, w, h, fy) {
+    const c = r.ctx;
+    c.save(); c.filter = 'grayscale(1) contrast(1.12) brightness(0.96)'; r.drawCover(img, x, y, w, h, 0.5, fy, 0, 1); c.restore();
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+    c.globalCompositeOperation = 'screen'; c.fillStyle = P.deep; c.fillRect(x, y, w, h);
+    c.globalCompositeOperation = 'multiply'; c.fillStyle = mpMix('#ffffff', P.deep, 0.22); c.fillRect(x, y, w, h);
+    c.restore();
+}
+// Raw (untraced) vertical scrim in the deep colour: alpha stops over [y0, y1].
+function fzFeat_scrim(r, P, x, y0, w, y1, stops, horizontal) {
+    const c = r.ctx, g = horizontal ? c.createLinearGradient(x, 0, x + w, 0) : c.createLinearGradient(0, y0, 0, y1);
+    stops.forEach(s => g.addColorStop(s[0], pRgba(P.deep2, s[1])));
+    c.save(); c.fillStyle = g; c.fillRect(x, y0, w, y1 - y0); c.restore();
+}
+// Thick accent rule + tracked category label on one line. Returns the row height.
+function fzFeat_category(r, P, text, x, y, w, size, ruleW, color, ruleCol) {
+    const t = String(text || '').toUpperCase().trim();
+    const th = Math.max(8, Math.round(size * 0.5));
+    r.rect(x, y + (size - th) / 2 + 1, ruleW, th, ruleCol);
+    if (t) mpTrack(r, Math.round(size * 0.16), () => r.drawLines([t], { family: 'Oswald', weight: '500', size: size }, x + ruleW + Math.round(size * 0.75), y, w - ruleW - size, { color: color }));
+    return size;
+}
+
+// ---- feature.e — THE HEADLINE POSTER ------------------------------------------------------------
+FRESH['feature.e'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h, img = a.featured || null;
+    if (W > H * 1.2) return fzFeat_posterWide(r, v, a, P, img);
+    if (img) fzFeat_duotone(r, P, img, 0, 0, W, H, 0.4); else fzFeat_art(r, P, 0, 0, W, H, 0);
+    const pad = pPad(), iW = W - pad * 2, top = pTop(), G = mpGrow();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    // a light veil at the top for the logo, a heavy scrim from mid-frame down for the type
+    fzFeat_scrim(r, P, 0, 0, W, Math.round(H * 0.3), [[0, 0.62], [1, 0]]);
+    const scrimTop = Math.round(H * 0.26);
+    r.linearGradient(0, scrimTop, W, H - scrimTop, [[0, pRgba(P.deep2, 0)], [0.34, pRgba(P.deep2, 0.78)], [0.62, pRgba(P.deep2, 0.95)], [1, P.deep2]], 'bottom');
+    mpLogo(r, a, false, pad, top - 6, 56);
+
+    const lab = pT(28), accent = pSolid(P.deep2, PC.red, P.onDarkSub).fill;
+    const subF = { family: 'Roboto', weight: '400', size: Math.round(pT(32) * G) };
+    const head = String(v.head || '').toUpperCase();
+    const floor = scrimTop + (H - scrimTop) * 0.3;               // the type never climbs above the solid part of the scrim
+    const room = fy - pV(60) - floor;
+    let sub = fzFeat_clamp(r, v.sub, subF, iW, 2);
+    const subH = () => sub.length ? pV(30) + sub.length * subF.size * 1.42 : 0;
+    // the headline is the poster: the standfirst only stays if it costs the headline almost nothing
+    const HF = { family: 'Oswald', weight: '700' }, hMax = Math.round(pT(124) * G);
+    const alone = fzFeat_fit(r, head, HF, iW, room - lab - pV(40), hMax, 52, 0.98);
+    let hf = sub.length ? fzFeat_fit(r, head, HF, iW, room - lab - pV(40) - subH(), hMax, 52, 0.98) : alone;
+    if (sub.length && hf.size < alone.size * 0.9) { sub = []; hf = alone; }
+    let y = fy - pV(60) - (lab + pV(40) + hf.totalH + subH());
+    fzFeat_category(r, P, v.eyebrow, pad, y, iW, lab, pV(120), P.onDark, accent); y += lab + pV(40);
+    r.as('headline', () => r.drawLines(hf.lines, { family: 'Oswald', weight: '700', size: hf.size }, pad, y, iW, { color: P.onDark, lineHeight: 0.98 }));
+    y += hf.totalH;
+    if (sub.length) { y += pV(30); r.drawLines(sub, subF, pad, y, iW, { color: P.onDarkSub, lineHeight: 1.42 }); }
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaDark, P.onDarkSub, 'Read the story');
+};
+function fzFeat_posterWide(r, v, a, P, img) {
+    const W = r.w, H = r.h, pad = 64, colW = Math.round(W * 0.56);
+    if (img) fzFeat_duotone(r, P, img, 0, 0, W, H, 0.4); else fzFeat_art(r, P, 0, 0, W, H, 0);
+    r.linearGradient(0, 0, W, H, [[0, P.deep2], [0.4, pRgba(P.deep2, 0.93)], [0.66, pRgba(P.deep2, 0.45)], [1, pRgba(P.deep2, 0)]], 'right');
+    mpLogo(r, a, false, pad, pad - 12, 46);
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - pad + 8 - btnH;
+    const accent = pSolid(P.deep2, PC.red, P.onDarkSub).fill;
+    const lab = 20, top = pad + 46 + 40;
+    const room = fy - 34 - top;
+    const hf = fzFeat_fit(r, String(v.head || '').toUpperCase(), { family: 'Oswald', weight: '700' }, colW, room - lab - 26, 78, 34, 0.98);
+    let y = top + Math.max(0, (room - (lab + 26 + hf.totalH)) / 2);
+    fzFeat_category(r, P, v.eyebrow, pad, y, colW, lab, 84, P.onDark, accent); y += lab + 26;
+    r.as('headline', () => r.drawLines(hf.lines, { family: 'Oswald', weight: '700', size: hf.size }, pad, y, colW, { color: P.onDark, lineHeight: 0.98 }));
+    mpFooter(r, v, pad, fy, colW, btnSize, P.ctaDark, P.onDarkSub, 'Read the story');
+}
+
+// ---- feature.f — THE ARTICLE CARD ---------------------------------------------------------------
+// The card's inner layout, measured first (draw=false) so the photo can take whatever is left.
+function fzFeat_cardBody(r, v, P, x, y, w, sz, titleMaxH, draw) {
+    const tf = { family: 'Plus Jakarta Sans', weight: '800' };
+    const sf = { family: 'Inter', weight: '400', size: sz.stand };
+    const bf = { family: 'Inter', weight: '600', size: sz.by };
+    const hf = fzFeat_fit(r, String(v.head || ''), tf, w, titleMaxH, sz.titleMax, 30, 1.14);
+    const stand = fzFeat_clamp(r, v.sub, sf, w, sz.standLines);
+    const by = String(v.byline || '').trim();
+    const btnH = Math.round(sz.btn * 2.35);
+    const standH = stand.length ? sz.gap * 0.7 + stand.length * sf.size * 1.45 : 0;
+    const byH = by ? sz.gap * 0.8 + bf.size * 1.2 : 0;
+    const h = hf.totalH + standH + byH + sz.gap + btnH;
+    if (draw === false) return { h, hf };
+    let yy = y;
+    r.as('headline', () => r.drawLines(hf.lines, { family: tf.family, weight: tf.weight, size: hf.size }, x, yy, w, { color: P.ink, lineHeight: 1.14 }));
+    yy += hf.totalH;
+    if (stand.length) { yy += sz.gap * 0.7; r.drawLines(stand, sf, x, yy, w, { color: P.muted, lineHeight: 1.45 }); yy += stand.length * sf.size * 1.45; }
+    if (by) { yy += sz.gap * 0.8; r.drawLines([by], bf, x, yy, w, { color: P.muted }); yy += bf.size * 1.2; }
+    yy += sz.gap * 0.5;
+    r.strokeLine(x, yy, x + w, yy, P.line, 2);
+    yy += sz.gap * 0.5;
+    mpButton(r, v.cta || 'Read the article', x, yy, sz.btn, P.ctaLight, { maxW: w * 0.74 });
+    // the quiet app affordances on the right: save + share
+    const ic = Math.round(btnH * 0.5), iy = yy + (btnH - ic) / 2;
+    r.drawIconPath('M6 3h12v18l-6-4.5L6 21z', x + w - ic, iy, ic, P.muted, 2);
+    r.drawIconPath('M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v12M7 8l5-5 5 5', x + w - ic * 2.6, iy, ic, P.muted, 2);
+    return { h, hf };
+}
+function fzFeat_cardPhoto(r, P, img, x, y, w, h, radii) {
+    if (img) r.drawCover(img, x, y, w, h, 0.5, 0.5, radii, 1);
+    else fzFeat_art(r, P, x, y, w, h, radii);
+}
+FRESH['feature.f'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h, img = a.featured || null;
+    if (W > H * 1.2) return fzFeat_cardWide(r, v, a, P, img);
+    mpHero(r, P, { x: 0, y: H });
+    const pad = pPad(), iW = W - pad * 2, top = pTop(), G = mpGrow();
+    mpLogo(r, a, false, pad, top - 6, 56);
+    const urlF = { family: 'Roboto', weight: '500', size: pT(24) };
+    const url = String(v.url || '').trim();
+    const cardY = top + 56 + pV(46);
+    const cardB = H - pad - pSafeB() - (url ? urlF.size + pV(44) : pV(20));
+    const cw = iW, ch = cardB - cardY, rad = Math.round(pV(30)), cp = Math.round(pV(46) * (PG && PG.story ? 1.05 : 1));
+    // the feed: two cards peeking out below this one
+    r.fillRoundRect(pad + pV(70), cardB - rad, cw - pV(140), rad + pV(26), { tl: 0, tr: 0, br: rad, bl: rad }, mpMix(P.deep, '#ffffff', 0.08));
+    r.fillRoundRect(pad + pV(34), cardB - rad, cw - pV(68), rad + pV(13), { tl: 0, tr: 0, br: rad, bl: rad }, mpMix(P.deep, '#ffffff', 0.17));
+    const c = r.ctx;
+    c.save(); c.shadowColor = 'rgba(0,0,0,0.38)'; c.shadowBlur = 60; c.shadowOffsetY = 24;
+    r.fillRoundRect(pad, cardY, cw, ch, rad, '#ffffff'); c.restore();
+    const tw = cw - cp * 2;
+    const sz = { stand: pT(27), by: pT(22), btn: pT(25), gap: Math.round(pV(30)), titleMax: Math.round(pT(62) * G), standLines: PG && PG.story ? 3 : 2 };
+    const photoMin = Math.round(ch * (PG && PG.story ? 0.3 : 0.34));
+    const fixed = fzFeat_cardBody(r, v, P, 0, 0, tw, sz, 1e4, false);
+    // the title first: as big as its ceiling allows, as long as the photo keeps its minimum
+    const titleMaxH = Math.max(80, Math.min(sz.titleMax * 1.14 * 3, ch - photoMin - cp * 2 - (fixed.h - fixed.hf.totalH)));
+    const body = fzFeat_cardBody(r, v, P, 0, 0, tw, sz, titleMaxH, false);
+    const photoH = Math.round(ch - body.h - cp * 2);
+    fzFeat_cardPhoto(r, P, img, pad, cardY, cw, photoH, { tl: rad, tr: rad, br: 0, bl: 0 });
+    // category tag, sitting on the photo's lower-left like a news-app card
+    const tz = Math.round(pT(20) * G), tagH = Math.round(tz * 2.1);
+    mpPill(r, v.eyebrow, pad + cp, cardY + photoH - tagH - Math.round(cp * 0.55), tz, '#ffffff', P.accLight);
+    fzFeat_cardBody(r, v, P, pad + cp, cardY + photoH + cp, tw, sz, titleMaxH, true);
+    if (url) r.drawLines([url], urlF, pad, cardB + pV(44) - Math.round(urlF.size * 0.2), iW, { color: P.onDarkSub, align: 'center' });
+};
+function fzFeat_cardWide(r, v, a, P, img) {
+    const W = r.w, H = r.h, pad = 56;
+    mpHero(r, P, { x: 0, y: H });
+    mpLogo(r, a, false, pad, 40, 44);
+    const url = String(v.url || '').trim();
+    const cardY = 116, cardB = H - pad + 8, cw = W - pad * 2, ch = cardB - cardY, rad = 26;
+    const c = r.ctx;
+    c.save(); c.shadowColor = 'rgba(0,0,0,0.38)'; c.shadowBlur = 50; c.shadowOffsetY = 20;
+    r.fillRoundRect(pad, cardY, cw, ch, rad, '#ffffff'); c.restore();
+    const pw = Math.round(cw * 0.42);
+    fzFeat_cardPhoto(r, P, img, pad, cardY, pw, ch, { tl: rad, tr: 0, br: 0, bl: rad });
+    mpPill(r, v.eyebrow, pad + 26, cardY + ch - 26 - Math.round(17 * 2.1), 17, '#ffffff', P.accLight);
+    const cp = 40, tx = pad + pw + cp, tw = cw - pw - cp * 2;
+    const sz = { stand: 21, by: 17, btn: 19, gap: 20, titleMax: 44, standLines: 2 };
+    const fixed = fzFeat_cardBody(r, v, P, 0, 0, tw, sz, 1e4, false);
+    const titleMaxH = Math.max(60, ch - cp * 2 - (fixed.h - fixed.hf.totalH));
+    const body = fzFeat_cardBody(r, v, P, 0, 0, tw, sz, titleMaxH, false);
+    fzFeat_cardBody(r, v, P, tx, cardY + Math.max(cp, (ch - body.h) / 2), tw, sz, titleMaxH, true);
+    if (url) {
+        // the site rides the logo's line, after a hairline — the top-right corner stays free
+        const lg = a.logoW || a.logoC, lw = lg ? Math.min(44 * lg.width / lg.height, 240) : -28;
+        if (lg) r.strokeLine(pad + lw + 26, 46, pad + lw + 26, 78, mpMix(P.deep, '#ffffff', 0.3), 2);
+        r.drawLines([url], { family: 'Roboto', weight: '500', size: 20 }, pad + lw + 50, 51, 520, { color: P.onDarkSub, align: 'left' });
+    }
+}
+
+// ---- founder ---------------------------------------------------------------------------------------------
+// ===================== FOUNDER FOCUS (founder) — fresh directions, December 2026 =====================
+//   founder.d  THE NAME BANNER — type-led: the founder's surname set as big as the frame allows, the
+//              first name and business beside a small round portrait, the story hook on a deep band.
+//   founder.e  THE POLAROID    — the portrait as a slightly tilted instant photo, name and business
+//              written in the frame's margin, the hook headline underneath (beside it on landscape).
+// The photo slot is the founder's portrait (a.featured); without one both draw the initials.
+
+function fzFndr_split(name) {
+    const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length < 2) return { first: '', last: parts[0] || '' };
+    return { first: parts.slice(0, -1).join(' '), last: parts[parts.length - 1] };
+}
+function fzFndr_initials(name) {
+    return String(name || '').trim().split(/\s+/).map(w => Array.from(w)[0]).filter(ch => ch && /[A-Za-z0-9À-ɏ]/.test(ch)).slice(0, 2).join('').toUpperCase();
+}
+// Round portrait with an accent ring. Initials on the brand when there is no photo.
+function fzFndr_round(r, P, img, name, x, y, d, ring) {
+    const c = r.ctx, rw = Math.max(4, Math.round(d * 0.035)), gap = Math.round(rw * 1.6);
+    c.save(); c.lineWidth = rw; c.strokeStyle = ring; c.beginPath(); c.arc(x + d / 2, y + d / 2, d / 2 + gap, 0, Math.PI * 2); c.stroke(); c.restore();
+    if (img) {
+        c.save(); c.beginPath(); c.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2); c.clip();
+        r.drawCover(img, x, y, d, d, 0.5, 0.28, 0, 1); c.restore();
+    } else {
+        c.save(); c.fillStyle = P.deep; c.beginPath(); c.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2); c.fill(); c.restore();
+        r._tr('fill', { x: x + d * 0.15, y: y + d * 0.15, w: d * 0.7, h: d * 0.7, color: P.deep });   // the disc, for the contrast check
+        const ini = fzFndr_initials(name);
+        if (ini) r.drawLines([ini], { family: 'Oswald', weight: '700', size: Math.round(d * 0.36) }, x, y + d * 0.3, d, { color: '#ffffff', align: 'center' });
+    }
+}
+// The largest single-line size for `text` in w, capped.
+function fzFndr_lineSize(r, text, font, w, max) {
+    const tw = r.textWidth(text, Object.assign({}, font, { size: 100 }));
+    return Math.max(24, Math.min(max, Math.floor(100 * w * 0.97 / Math.max(1, tw))));
+}
+
+// ---- founder.d — THE NAME BANNER ---------------------------------------------------------------
+// Measures (draw=false) or draws the name block: portrait + first name + role on one row, surname below.
+function fzFndr_nameBlock(r, v, a, P, x, y, w, sz, draw) {
+    const nm = fzFndr_split(v.name);
+    const firstF = { family: 'Oswald', weight: '500', size: sz.first };
+    const roleF = { family: 'Roboto', weight: '500', size: sz.role };
+    const d = sz.portrait, tx = x + d + Math.round(d * 0.22), tw = w - (tx - x);
+    const role = String(v.authorRole || '').trim();
+    const roleLines = role ? r.wrap(role, roleF, tw).slice(0, 2) : [];
+    const firstT = nm.first.toUpperCase();
+    // the first name(s): at most two lines, shrunk to fit (with room for the tracking), so a long name
+    // can never run down the canvas into the band
+    const ff = firstT ? r.fitFontSize(firstT, firstF, tw * 0.86, Math.round(sz.first * 1.12 * 2), 1.12, { max: sz.first, min: 20 }) : null;
+    if (ff) { ff.lines = ff.lines.slice(0, 2); firstF.size = ff.size; }
+    const firstH = ff ? Math.round(ff.size * 1.12 * ff.lines.length) : 0;
+    const textH = firstH + (roleLines.length ? Math.round(sz.first * 0.18) + roleLines.length * sz.role * 1.3 : 0);
+    const rowH = Math.max(d, textH);
+    const lastT = nm.last.toUpperCase();
+    const lastF = { family: 'Oswald', weight: '700' };
+    const lastS = Math.min(sz.lastMax, fzFndr_lineSize(r, lastT, lastF, w, sz.lastMax));
+    const lastH = lastT ? Math.round(lastS * 0.86) : 0;           // Oswald caps sit well inside the em box
+    const gap = Math.round(sz.first * 0.55);
+    const h = rowH + gap + lastH;
+    if (draw === false) return { h, lastS };
+    fzFndr_round(r, P, a.featured || null, v.name, x + Math.round(d * 0.06), y + (rowH - d) / 2, d - Math.round(d * 0.12), P.accLight);
+    let ty = y + (rowH - textH) / 2;
+    if (ff) { mpTrack(r, Math.round(ff.size * 0.12), () => r.drawLines(ff.lines, firstF, tx, ty, tw, { color: P.accLight, lineHeight: 1.12 })); ty += firstH + Math.round(sz.first * 0.18); }
+    if (roleLines.length) r.drawLines(roleLines, roleF, tx, ty, tw, { color: P.muted, lineHeight: 1.3 });
+    // the surname: the loudest thing on the canvas (top trimmed to the cap height)
+    if (lastT) r.as('headline', () => r.drawLines([lastT], { family: 'Oswald', weight: '700', size: lastS }, x - Math.round(lastS * 0.03), y + rowH + gap - Math.round(lastS * 0.12), w + Math.round(lastS * 0.06), { color: P.ink, lineHeight: 1 }));
+    return { h, lastS };
+}
+FRESH['founder.d'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzFndr_bannerWide(r, v, a, P);
+    const pad = pPad(), iW = W - pad * 2, top = pTop(), G = mpGrow();
+    r.fillBg(P.paper);
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    // the deep band: the hook and the call to action, sized to its copy
+    const hookF = { family: 'Newsreader', weight: '600' };
+    const hMax = PG && PG.story ? Math.round(pT(50) * G) : pT(44);
+    const hf = r.fitFontSize(String(v.head || ''), hookF, iW, Math.round(hMax * 1.22 * 3), 1.22, { max: hMax, min: 30 });
+    const bandTop = Math.round(fy - pV(52) - hf.totalH - pV(60));
+    r.rect(0, bandTop, W, H - bandTop, P.deep);
+    r.rect(pad, bandTop, pV(120), pV(12), pSolid(P.deep, PC.red, P.onDarkSub).fill);
+    r.drawLines(hf.lines, { family: hookF.family, weight: hookF.weight, size: hf.size }, pad, bandTop + pV(60), iW, { color: P.onDark, lineHeight: 1.22 });
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaDark, P.onDarkSub, 'Read the story');
+    // the paper: logo, eyebrow, then the name block centred in what is left
+    mpLogo(r, a, true, pad, top - 6, 56);
+    const eb = pT(26), ebY = top + 56 + pV(44);
+    mpEyebrow(r, v.eyebrow, pad, ebY, iW, P.muted, eb);
+    const zoneT = ebY + eb + pV(40), zoneB = bandTop - pV(56);
+    const sz = { portrait: Math.round(pV(150) * G), first: Math.round(pT(52) * G), role: Math.round(pT(28) * G), lastMax: 420 };
+    let m = fzFndr_nameBlock(r, v, a, P, pad, 0, iW, sz, false);
+    if (m.h > zoneB - zoneT) {          // a long surname on a short canvas: cap it to the zone
+        sz.lastMax = Math.max(60, Math.floor(m.lastS * (zoneB - zoneT - (m.h - m.lastS * 0.86)) / (m.lastS * 0.86)));
+        m = fzFndr_nameBlock(r, v, a, P, pad, 0, iW, sz, false);
+    }
+    fzFndr_nameBlock(r, v, a, P, pad, zoneT + Math.max(0, (zoneB - zoneT - m.h) * 0.55), iW, sz, true);
+};
+function fzFndr_bannerWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 60, panelW = Math.round(W * 0.38), panelX = W - panelW;
+    r.fillBg(P.paper);
+    r.rect(panelX, 0, panelW, H, P.deep);
+    const colW = panelX - pad * 2;
+    mpLogo(r, a, true, pad, pad - 12, 46);
+    mpEyebrow(r, v.eyebrow, pad, pad + 46 + 30, colW, P.muted, 20);
+    const zoneT = pad + 46 + 30 + 20 + 30, zoneB = H - pad;
+    const sz = { portrait: 112, first: 38, role: 21, lastMax: 230 };
+    let m = fzFndr_nameBlock(r, v, a, P, pad, 0, colW, sz, false);
+    if (m.h > zoneB - zoneT) { sz.lastMax = Math.max(48, Math.floor(m.lastS * (zoneB - zoneT - (m.h - m.lastS * 0.86)) / (m.lastS * 0.86))); m = fzFndr_nameBlock(r, v, a, P, pad, 0, colW, sz, false); }
+    fzFndr_nameBlock(r, v, a, P, pad, zoneT + Math.max(0, (zoneB - zoneT - m.h) * 0.5), colW, sz, true);
+    // the panel: accent rule, hook, button
+    const px = panelX + 48, pw = panelW - 96, btnSize = 21, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    const hookF = { family: 'Newsreader', weight: '600' };
+    const ptop = 150;
+    const hf = r.fitFontSize(String(v.head || ''), hookF, pw, fy - 40 - ptop - 34, 1.22, { max: 38, min: 22 });
+    let y = ptop + Math.max(0, (fy - 40 - ptop - 34 - hf.totalH) / 2);
+    r.rect(px, y, 80, 9, pSolid(P.deep, PC.red, P.onDarkSub).fill); y += 9 + 25;
+    r.drawLines(hf.lines, { family: hookF.family, weight: hookF.weight, size: hf.size }, px, y, pw, { color: P.onDark, lineHeight: 1.22 });
+    mpButton(r, v.cta || 'Read the story', px, fy, btnSize, P.ctaDark, { maxW: pw });
+}
+
+// ---- founder.e — THE POLAROID ------------------------------------------------------------------
+// Draws the instant photo centred on (cx, cy), fw wide, turned by `deg`.
+function fzFndr_polaroid(r, v, a, P, cx, cy, fw, deg) {
+    const c = r.ctx, img = a.featured || null;
+    const fh = Math.round(fw * 1.2), m = Math.round(fw * 0.055), ph = fw - m * 2;
+    const frame = mpMix('#ffffff', P.deep, 0.025);
+    c.save();
+    c.translate(cx, cy); c.rotate(deg * Math.PI / 180);
+    const x = -fw / 2, y = -fh / 2;
+    c.save(); c.shadowColor = 'rgba(0,0,0,0.42)'; c.shadowBlur = Math.round(fw * 0.08); c.shadowOffsetY = Math.round(fw * 0.035);
+    r.fillRoundRect(x, y, fw, fh, Math.round(fw * 0.012), frame); c.restore();
+    if (img) {
+        c.save(); c.filter = 'saturate(0.88) contrast(1.04)'; r.drawCover(img, x + m, y + m, ph, ph, 0.5, 0.25, 0, 1); c.restore();
+    } else {
+        r.linearGradient(x + m, y + m, ph, ph, [[0, P.deep2], [0.6, P.deep], [1, P.plum]], 'br');
+        const ini = fzFndr_initials(v.name);
+        if (ini) r.drawLines([ini], { family: 'Newsreader', weight: '600', size: Math.round(ph * 0.34) }, x + m, y + m + ph * 0.3, ph, { color: mpMix(P.deep, '#ffffff', 0.78), align: 'center' });
+    }
+    // the caption, written in the frame's deep bottom margin
+    const capY = y + m + ph, capH = fh - m - ph;
+    const nm = String(v.name || '').trim(), role = String(v.authorRole || '').trim();
+    // one line each: shrink to the margin's width (never wrap into the photo or off the frame)
+    const nf = { family: 'Newsreader', weight: '600', size: Math.round(fw * 0.072) };
+    if (nm) nf.size = Math.max(Math.round(fw * 0.04), Math.min(nf.size, fzFndr_lineSize(r, nm, nf, ph, nf.size)));
+    const rf = { family: 'Inter', weight: '500', size: Math.round(fw * 0.04) };
+    let roleT = role;
+    if (role) {
+        rf.size = Math.max(Math.round(fw * 0.03), Math.min(rf.size, fzFndr_lineSize(r, role, rf, ph, rf.size)));
+        while (roleT.length > 1 && r.textWidth(roleT, rf) > ph * 0.97) roleT = roleT.replace(/\s*\S+$/, '') + '…';
+    }
+    const blockH = (nm ? nf.size * 1.1 : 0) + (role ? Math.round(fw * 0.02) + rf.size * 1.2 : 0);
+    let ty = capY + (capH - blockH) / 2 - Math.round(fw * 0.008);
+    if (nm) { r.drawLines([nm], nf, x + m, ty, ph, { color: P.ink, align: 'center' }); ty += nf.size * 1.1 + Math.round(fw * 0.02); }
+    if (role) r.drawLines([roleT], rf, x + m, ty, ph, { color: P.muted, align: 'center' });
+    c.restore();
+    // a strip of tape across the top edge (drawn untraced: it is decoration, not a surface)
+    c.save(); c.translate(cx, cy); c.rotate((deg + 4) * Math.PI / 180);
+    c.fillStyle = pRgba(mpMix('#ffffff', P.plum, 0.18), 0.82);
+    c.fillRect(-fw * 0.15, -fh / 2 - fw * 0.035, fw * 0.3, fw * 0.075);
+    c.restore();
+    return { w: fw, h: fh };
+}
+// Axis-aligned extent of a w x h box turned by deg.
+function fzFndr_rotBox(w, h, deg) { const t = Math.abs(deg) * Math.PI / 180; return { w: w * Math.cos(t) + h * Math.sin(t), h: w * Math.sin(t) + h * Math.cos(t) }; }
+FRESH['founder.e'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzFndr_polaroidWide(r, v, a, P);
+    mpHero(r, P, { x: W, y: 0 });
+    const pad = pPad(), iW = W - pad * 2, top = pTop(), G = mpGrow();
+    mpLogo(r, a, false, pad, top - 6, 56);
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    const eb = pT(26);
+    const hf = mpHeadMeasure(r, v.head, iW, Math.round(pT(58) * G * 1.06 * 3), Math.round(pT(58) * G), 40, 1.06);
+    const textH = eb + pV(24) + hf.totalH;
+    const textY = fy - pV(56) - textH;
+    // the photo takes everything above the copy
+    const zoneT = top + pV(8), zoneB = textY - pV(56), deg = -3.5;
+    const k = fzFndr_rotBox(1, 1.2, deg);
+    const fw = Math.round(Math.min(iW * 0.66, (zoneB - zoneT) / k.h));
+    fzFndr_polaroid(r, v, a, P, W / 2 + iW * 0.06, (zoneT + zoneB) / 2, fw, deg);
+    mpEyebrow(r, v.eyebrow, pad, textY, iW, P.accDark, eb);
+    mpHead(r, v.head, pad, textY + eb + pV(24), iW, hf.totalH + 2, P.onDark, hf.size, hf.size, 1.06);
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaDark, P.onDarkSub, 'Read the interview');
+};
+function fzFndr_polaroidWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 64, colW = Math.round(W * 0.5);
+    mpHero(r, P, { x: W, y: H });
+    mpLogo(r, a, false, pad, pad - 12, 46);
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - pad + 6 - btnH;
+    const top = pad + 46 + 40, room = fy - 36 - top;
+    const hf = mpHeadMeasure(r, v.head, colW, room - 20 - 18, 56, 28, 1.06);
+    let y = top + Math.max(0, (room - (20 + 18 + hf.totalH)) / 2);
+    mpEyebrow(r, v.eyebrow, pad, y, colW, P.accDark, 20); y += 20 + 18;
+    mpHead(r, v.head, pad, y, colW, hf.totalH + 2, P.onDark, hf.size, hf.size, 1.06);
+    mpFooter(r, v, pad, fy, colW, btnSize, P.ctaDark, P.onDarkSub, 'Read the interview');
+    const deg = 4, k = fzFndr_rotBox(1, 1.2, deg);
+    const zx = pad + colW + 40, zw = W - zx - 40;
+    const fw = Math.round(Math.min(zw / k.w, (H - 70) / k.h));
+    fzFndr_polaroid(r, v, a, P, zx + zw / 2, H / 2 + 10, fw, deg);
+}
+
+// ---- contributor -----------------------------------------------------------------------------------------
+// ===================== CONTRIBUTOR · WRITTEN BY — fresh directions, December 2026 =====================
+//   contributor.c  THE BYLINE STRIP — dark; the headline owns the frame, and a light columnist strip is
+//                  anchored along the bottom edge: round portrait breaking out of it, "written by",
+//                  name, role, and the one call to action at its right end.
+//   contributor.d  THE OP-ED        — a newspaper opinion page: masthead rules, an "Opinion" label, a
+//                  serif (Newsreader) headline, the standfirst opened with a drop cap, an author line.
+// The photo slot is the contributor's portrait (a.featured); without one both draw the initials.
+
+function fzCtb_initials(name) {
+    return String(name || '').trim().split(/\s+/).map(w => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+}
+// Round portrait; `ring` (optional) is a solid halo that separates it from whatever is behind.
+function fzCtb_portrait(r, P, a, v, x, y, d, ring, ringW) {
+    const c = r.ctx;
+    if (ring) { c.save(); c.fillStyle = ring; c.beginPath(); c.arc(x + d / 2, y + d / 2, d / 2 + ringW, 0, Math.PI * 2); c.fill(); c.restore(); }
+    if (a.featured) {
+        c.save(); c.beginPath(); c.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2); c.clip();
+        r.drawCover(a.featured, x, y, d, d, 0.5, 0.28, 0, 1); c.restore();
+    } else {
+        c.save(); c.fillStyle = P.deep; c.beginPath(); c.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2); c.fill(); c.restore();
+        r._tr('fill', { x: x + d * 0.15, y: y + d * 0.15, w: d * 0.7, h: d * 0.7, color: P.deep });   // the disc, for the contrast check
+        const ini = fzCtb_initials(v.name);
+        if (ini) r.drawLines([ini], { family: 'Oswald', weight: '700', size: Math.round(d * 0.36) }, x, y + d * 0.3, d, { color: '#ffffff', align: 'center' });
+    }
+}
+
+// ---- contributor.c — THE BYLINE STRIP ----------------------------------------------------------
+// The byline text block (label, name, role). Measures with draw=false.
+function fzCtb_byline(r, v, P, x, y, w, s, draw) {
+    const labF = { family: 'Oswald', weight: '500', size: s.lab };
+    const nameF = { family: 'Oswald', weight: '700', size: s.name };
+    const roleF = { family: 'Roboto', weight: '400', size: s.role };
+    const lab = String(v.writtenBy == null ? 'Written by' : v.writtenBy).toUpperCase().trim();
+    const name = String(v.name || '').toUpperCase().trim();
+    const nameLines = name ? r.wrap(name, nameF, w).slice(0, 2) : [];
+    const roleLines = String(v.designation || '').trim() ? r.wrap(String(v.designation), roleF, w).slice(0, 2) : [];
+    const h = (lab ? s.lab * 1.5 : 0) + nameLines.length * s.name * 1.1 + (roleLines.length ? Math.round(s.role * 0.3) + roleLines.length * s.role * 1.3 : 0);
+    if (draw === false) return h;
+    let yy = y;
+    if (lab) { mpTrack(r, Math.round(s.lab * 0.16), () => r.drawLines([lab], labF, x, yy, w, { color: P.accLight })); yy += s.lab * 1.5; }
+    if (nameLines.length) { r.drawLines(nameLines, nameF, x, yy, w, { color: P.ink, lineHeight: 1.1 }); yy += nameLines.length * s.name * 1.1 + Math.round(s.role * 0.3); }
+    if (roleLines.length) r.drawLines(roleLines, roleF, x, yy, w, { color: P.muted, lineHeight: 1.3 });
+    return h;
+}
+// The strip itself, full-bleed from `top` to the bottom edge. With `withBtn` the call to action sits
+// at its right end (landscape); otherwise the byline gets the whole width.
+function fzCtb_strip(r, v, a, P, top, pad, innerB, s, withBtn) {
+    const W = r.w, H = r.h, iW = W - pad * 2;
+    r.rect(0, top, W, H - top, P.paper);
+    const d = s.portrait, ringW = Math.max(6, Math.round(d * 0.05));
+    let bw = 0;
+    if (withBtn) {
+        const t = String(v.cta || 'Read the article').replace(/\s*[→>]+\s*$/, '').toUpperCase();
+        bw = mpTrack(r, 1.5, () => r.textWidth(t, { family: 'Oswald', weight: '700', size: s.btn })) + Math.round(s.btn * 1.15) * 2 + Math.round(s.btn * 0.9) + Math.round(s.btn * 0.45) + Math.round(pad * 0.4);
+    }
+    const tx = pad + d + Math.round(d * 0.22), tw = iW - (tx - pad) - bw;
+    const bh = fzCtb_byline(r, v, P, 0, 0, tw, s, false);
+    const midY = top + (innerB - top) / 2;
+    // the portrait breaks out of the strip's top edge, ringed in the strip colour
+    const py = Math.min(top - Math.round(d * 0.32), midY - d / 2);
+    fzCtb_portrait(r, P, a, v, pad, py, d, P.paper, ringW);
+    fzCtb_byline(r, v, P, tx, midY - bh / 2, tw, s, true);
+    if (withBtn) mpButton(r, v.cta || 'Read the article', pad + iW, midY - Math.round(s.btn * 2.35) / 2, s.btn, P.ctaLight, { align: 'right' });
+}
+FRESH['contributor.c'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzCtb_stripWide(r, v, a, P);
+    mpHero(r, P, { x: W, y: 0 });
+    const pad = pPad(), iW = W - pad * 2, top = pTop(), G = mpGrow();
+    const s = { lab: pT(22), name: Math.round(pT(40) * G), role: Math.round(pT(26) * G), portrait: Math.round(pV(150) * G) };
+    // the strip: from just above the story chrome (or the frame's foot) down through the bottom edge
+    const innerB = H - pSafeB() - Math.round(pV(40));
+    const bh = fzCtb_byline(r, v, P, 0, 0, iW - s.portrait * 1.22, s, false);
+    const stripH = Math.round(Math.max(s.portrait * 0.7, bh) + pV(70));
+    const stripTop = innerB - stripH + Math.round(pV(20));
+    fzCtb_strip(r, v, a, P, stripTop, pad, innerB, s, false);
+    // the hero: logo, eyebrow, the headline as large as the stage allows, standfirst, the button
+    mpLogo(r, a, false, pad, top - 6, 56);
+    const btnSize = pT(28), btnH = Math.round(btnSize * 2.35);
+    const fy = stripTop - Math.round(s.portrait * 0.32) - pV(44) - btnH;
+    const eb = pT(26), y0 = top + 56 + pV(52), yB = fy - pV(52);
+    const subF = { family: 'Roboto', weight: '400', size: Math.round(pT(32) * G) };
+    const sub = String(v.sub || '').trim() ? r.wrap(String(v.sub), subF, iW).slice(0, 3) : [];
+    const subH = sub.length ? pV(30) + sub.length * subF.size * 1.42 : 0;
+    const room = yB - y0 - eb - pV(30);
+    const hMax = Math.round(pT(118) * G);
+    const alone = mpHeadMeasure(r, v.head, iW, room, hMax, 44, 1.0);
+    let hf = sub.length ? mpHeadMeasure(r, v.head, iW, room - subH, hMax, 44, 1.0) : alone;
+    const showSub = sub.length > 0 && hf.size >= alone.size * 0.85;
+    if (!showSub) hf = alone;
+    const stack = eb + pV(30) + hf.totalH + (showSub ? subH : 0);
+    let y = y0 + Math.max(0, (yB - y0 - stack) * 0.5);
+    r.rect(pad, y + Math.round(eb * 0.35), pV(56), Math.max(6, Math.round(eb * 0.3)), pSolid(P.deep, PC.red, P.onDarkSub).fill);
+    mpEyebrow(r, v.eyebrow, pad + pV(56) + Math.round(eb * 0.6), y, iW, P.onDarkSub, eb); y += eb + pV(30);
+    mpHead(r, v.head, pad, y, iW, hf.totalH + 2, P.onDark, hf.size, hf.size, 1.0); y += hf.totalH;
+    if (showSub) r.drawLines(sub, subF, pad, y + pV(30), iW, { color: P.onDarkSub, lineHeight: 1.42 });
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaDark, P.onDarkSub, 'Read the column');
+};
+function fzCtb_stripWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 60, iW = W - pad * 2;
+    mpHero(r, P, { x: W, y: 0 });
+    const s = { lab: 15, name: 27, role: 18, btn: 20, portrait: 104 };
+    const stripTop = H - 150;
+    fzCtb_strip(r, v, a, P, stripTop, pad, H - 4, s, true);
+    mpLogo(r, a, false, pad, 40, 44);
+    const eb = 19, y0 = 40 + 44 + 38, yB = stripTop - Math.round(s.portrait * 0.32) - 24;
+    const hf = mpHeadMeasure(r, v.head, iW * 0.86, yB - y0 - eb - 20, 76, 30, 1.0);
+    let y = y0 + Math.max(0, (yB - y0 - (eb + 20 + hf.totalH)) * 0.5);
+    r.rect(pad, y + 7, 44, 6, pSolid(P.deep, PC.red, P.onDarkSub).fill);
+    mpEyebrow(r, v.eyebrow, pad + 44 + 12, y, iW, P.onDarkSub, eb); y += eb + 20;
+    mpHead(r, v.head, pad, y, iW * 0.86, hf.totalH + 2, P.onDark, hf.size, hf.size, 1.0);
+}
+
+// ---- contributor.d — THE OP-ED -----------------------------------------------------------------
+// Wrap `text` with the first `n` lines narrowed by `indent` (the drop cap's column).
+function fzCtb_dropWrap(r, text, font, w, indent, n) {
+    r.setFont(font);
+    const words = String(text || '').split(/\s+/).filter(Boolean), lines = [];
+    let cur = '';
+    for (const wd of words) {
+        const lw = lines.length < n ? w - indent : w;
+        const cand = cur ? cur + ' ' + wd : wd;
+        if (r.ctx.measureText(cand).width <= lw || !cur) cur = cand;
+        else { lines.push(cur); cur = wd; }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+}
+// The standfirst with a drop cap. Returns its height; draw=false only measures.
+function fzCtb_standfirst(r, v, P, x, y, w, size, maxLines, draw) {
+    const txt = String(v.sub || '').trim(); if (!txt) return 0;
+    const lh = 1.42, f = { family: 'Newsreader', weight: '500', size: size };
+    const m = txt.match(/^([“"'‘(]*)(\S)/);
+    const capCh = m ? (m[1] + m[2]) : txt[0], rest = txt.slice(capCh.length);
+    const n = 3, capF0 = { family: 'Newsreader', weight: '700', size: 100 };
+    // size the cap from real glyph metrics: its top on line 1's cap height, its foot on line n's baseline
+    r.setFont(f); const bm = r.ctx.measureText('E');
+    const capTop = -bm.actualBoundingBoxAscent, baseN = (n - 1) * size * lh + bm.actualBoundingBoxDescent;
+    r.setFont(capF0); const cm = r.ctx.measureText(capCh);
+    const capSize = Math.round(100 * (baseN - capTop) / (cm.actualBoundingBoxAscent + cm.actualBoundingBoxDescent));
+    const capF = { family: 'Newsreader', weight: '700', size: capSize };
+    const capDy = capTop + cm.actualBoundingBoxAscent * capSize / 100;
+    const capW = r.textWidth(capCh, capF) + Math.round(size * 0.28);
+    // the first word's remainder starts the first line, flush to the cap
+    let lines = fzCtb_dropWrap(r, rest, f, w, capW, n);
+    if (lines.length > maxLines) {
+        lines = lines.slice(0, maxLines);
+        let last = lines[maxLines - 1];
+        while (last.length > 1 && r.textWidth(last + '…', f) > (maxLines <= n ? w - capW : w)) last = last.replace(/\s*\S+$/, '');
+        lines[maxLines - 1] = last.replace(/[,.;:\s]+$/, '') + '…';
+    }
+    const h = Math.max(lines.length, Math.min(n, lines.length + 1)) * size * lh;
+    if (draw === false) return h;
+    // the cap's top sits on the first line's cap height, its foot on the n-th line's baseline
+    r.drawLines([capCh], capF, x - Math.round(capSize * 0.02), y + capDy, capW + capSize, { color: P.accLight, lineHeight: 1 });
+    lines.forEach((ln, i) => r.drawLines([ln], f, x + (i < n ? capW : 0), y + i * size * lh, w - (i < n ? capW : 0), { color: P.ink, lineHeight: lh }));
+    return h;
+}
+function fzCtb_author(r, v, a, P, x, y, w, s, draw) {
+    const d = s.portrait, tx = x + d + Math.round(d * 0.28), tw = w - (tx - x);
+    const nf = { family: 'Newsreader', weight: '600', size: s.name }, rf = { family: 'Inter', weight: '500', size: s.role };
+    const by = String(v.writtenBy == null ? 'By' : v.writtenBy).trim();
+    const nm = (by ? by + ' ' : '') + String(v.name || '').trim();
+    const nameLines = r.wrap(nm, nf, tw).slice(0, 2);
+    const roleLines = String(v.designation || '').trim() ? r.wrap(String(v.designation), rf, tw).slice(0, 2) : [];
+    const th = nameLines.length * s.name * 1.2 + (roleLines.length ? Math.round(s.role * 0.35) + roleLines.length * s.role * 1.3 : 0);
+    const h = Math.max(d, th);
+    if (draw === false) return h;
+    fzCtb_portrait(r, P, a, v, x, y + (h - d) / 2, d, null, 0);
+    let ty = y + (h - th) / 2;
+    r.drawLines(nameLines, nf, tx, ty, tw, { color: P.ink, lineHeight: 1.2 }); ty += nameLines.length * s.name * 1.2 + Math.round(s.role * 0.35);
+    if (roleLines.length) r.drawLines(roleLines, rf, tx, ty, tw, { color: P.muted, lineHeight: 1.3 });
+    return h;
+}
+// The call to action as an editorial text link with a drawn arrow and an underline.
+function fzCtb_link(r, P, text, x, y, size) {
+    const t = String(text || 'Read the column').replace(/\s*[→>]+\s*$/, '').toUpperCase();
+    const f = { family: 'Oswald', weight: '700', size: size };
+    const tw = mpTrack(r, 1.5, () => r.textWidth(t, f));
+    r.as('cta', () => mpTrack(r, 1.5, () => r.drawLines([t], f, x, y, tw + 10, { color: P.accLight })));
+    const ar = Math.round(size * 0.9);
+    r.drawIconPath('M5 12h14M13 6l6 6-6 6', x + tw + Math.round(size * 0.4), y + (size - ar) / 2 + 1, ar, P.accLight, 2.6);
+    r.rect(x, y + Math.round(size * 1.3), tw + Math.round(size * 0.4) + ar, Math.max(3, Math.round(size * 0.09)), P.accLight);
+    return size * 1.4;
+}
+// Masthead: thick rule, the Opinion label + site on one line, thin rule. Returns its height.
+function fzCtb_masthead(r, v, P, x, y, w, lab, showUrl) {
+    r.rect(x, y, w, Math.max(5, Math.round(lab * 0.2)), P.ink);
+    const ly = y + Math.round(lab * 0.75);
+    mpTrack(r, Math.round(lab * 0.2), () => r.drawLines([String(v.eyebrow || 'Opinion').toUpperCase()], { family: 'Oswald', weight: '700', size: lab }, x, ly, w * 0.6, { color: P.accLight }));
+    if (showUrl && String(v.url || '').trim()) r.drawLines([String(v.url)], { family: 'Newsreader', weight: '500', size: Math.round(lab * 0.85) }, x, ly + Math.round(lab * 0.12), w, { color: P.muted, align: 'right' });
+    const ry = ly + Math.round(lab * 1.75);
+    r.rect(x, ry, w, 2, P.ink);
+    return ry + 2 - y;
+}
+FRESH['contributor.d'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzCtb_opedWide(r, v, a, P);
+    const pad = pPad(), iW = W - pad * 2, top = pTop(), G = mpGrow();
+    r.fillBg(P.paper);
+    mpLogo(r, a, true, pad, top - 6, 56);
+    let y = top + 56 + pV(40);
+    y += fzCtb_masthead(r, v, P, pad, y, iW, pT(30), true) + pV(44);
+    // bottom: author line, rule, the link
+    const linkS = pT(30), fy = H - pad - pSafeB() - Math.round(linkS * 1.45);
+    const as = { portrait: Math.round(pV(96) * G), name: Math.round(pT(32) * G), role: Math.round(pT(23) * G) };
+    const authH = fzCtb_author(r, v, a, P, pad, 0, iW, as, false);
+    const authY = fy - pV(40) - authH;
+    // middle: headline and standfirst share what is left; the headline takes the slack
+    const sz = Math.round(pT(31) * G), maxLines = PG && PG.story ? 6 : 4;
+    const standH = fzCtb_standfirst(r, v, P, 0, 0, iW, sz, maxLines, false);
+    const room = authY - pV(48) - y;
+    const HF = { family: 'Newsreader', weight: '700' };
+    const hf = r.fitFontSize(String(v.head || ''), HF, iW, room - standH - pV(40), 1.08, { max: Math.round(pT(86) * G), min: 36 });
+    const slack = Math.max(0, room - hf.totalH - pV(40) - standH);
+    y += slack * 0.3;
+    r.as('headline', () => r.drawLines(hf.lines, { family: HF.family, weight: HF.weight, size: hf.size }, pad, y, iW, { color: P.ink, lineHeight: 1.08 }));
+    y += hf.totalH + pV(40) + slack * 0.25;
+    fzCtb_standfirst(r, v, P, pad, y, iW, sz, maxLines, true);
+    r.rect(pad, authY - pV(30), pV(90), 3, P.ink);
+    fzCtb_author(r, v, a, P, pad, authY, iW, as, true);
+    r.rect(pad, fy - pV(22), iW, 2, P.line);
+    fzCtb_link(r, P, v.cta, pad, fy, linkS);
+};
+function fzCtb_opedWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 60, iW = W - pad * 2;
+    r.fillBg(P.paper);
+    mpLogo(r, a, true, pad, 40, 44);
+    let y = 40 + 44 + 26;
+    y += fzCtb_masthead(r, v, P, pad, y, iW, 22, false) + 30;
+    const lw = Math.round(iW * 0.56), gx = pad + lw + 36, rx = gx + 36, rw = pad + iW - rx;
+    r.rect(gx, y, 2, H - pad - y, P.line);
+    // left column: the headline, the link under it
+    const linkS = 22, ly = H - pad - Math.round(linkS * 1.45);
+    const HF = { family: 'Newsreader', weight: '700' };
+    const hf = r.fitFontSize(String(v.head || ''), HF, lw, ly - 30 - y, 1.08, { max: 64, min: 30 });
+    r.as('headline', () => r.drawLines(hf.lines, { family: HF.family, weight: HF.weight, size: hf.size }, pad, y + Math.max(0, (ly - 30 - y - hf.totalH) * 0.3), lw, { color: P.ink, lineHeight: 1.08 }));
+    fzCtb_link(r, P, v.cta, pad, ly, linkS);
+    // right column: standfirst with the drop cap, then the author
+    const as = { portrait: 72, name: 22, role: 16 };
+    const authH = fzCtb_author(r, v, a, P, rx, 0, rw, as, false);
+    const authY = H - pad - authH;
+    let sz = 27, standH = fzCtb_standfirst(r, v, P, 0, 0, rw, sz, 7, false);
+    while (sz > 16 && standH > authY - 28 - y) { sz--; standH = fzCtb_standfirst(r, v, P, 0, 0, rw, sz, 7, false); }
+    fzCtb_standfirst(r, v, P, rx, y, rw, sz, 7, true);
+    fzCtb_author(r, v, a, P, rx, authY, rw, as, true);
+}
+
+// ---- roundup ---------------------------------------------------------------------------------------------
+// ===================== ROUNDUP — fresh directions, December 2026 =====================
+//   roundup.d  The Ticker            dark  — the week's stories as stacked news-strip bars, each with a tag block
+//   roundup.e  Table of Contents     light — an "In this edition" contents page, serif titles, dotted leaders to 01/02/03
+// Built on the mp* toolkit (mpPal / mpHero / mpHead / mpFooter); all colour is brand-derived.
+
+function fzRnd_items(v) {
+    const tags = [v.t1, v.t2, v.t3];
+    return [v.i1, v.i2, v.i3].map((x, i) => {
+        const p = String(x || '').split('|');
+        return { h: (p[0] || '').trim(), s: (p[1] || '').trim(), tag: String(tags[i] || '').trim() };
+    }).filter(it => it.h);
+}
+function fzRnd_btn(size) { return Math.round(size * 2.35); }
+
+// ---- roundup.d — THE TICKER --------------------------------------------------------------------
+// One bar: a tag block that bleeds off the left edge, a paper strip that bleeds off the right, the
+// story headline (and its hook, when there is room) in the strip, a drawn arrow at the end.
+function fzRnd_bars(r, items, x0, x1, tagX, size, hookSize, showHook, P, draw, gap) {
+    const tf = { family: 'Oswald', weight: '500', size: Math.round(size * 0.56) };
+    const hf = { family: 'Oswald', weight: '700', size: size };
+    const sf = { family: 'Roboto', weight: '400', size: hookSize };
+    const tagTrack = Math.round(tf.size * 0.16);
+    const tagW = Math.max.apply(null, items.map(it => mpTrack(r, tagTrack, () => r.textWidth((it.tag || '—').toUpperCase(), tf))).concat([size * 1.6]));
+    const blockR = tagX + tagW + Math.round(size * 0.7);              // right edge of the tag blocks
+    const inX = blockR + Math.round(size * 0.62), arrow = Math.round(size * 0.78);
+    const textW = x1 - inX - arrow - Math.round(size * 0.9) - (x1 >= r.w ? Math.round(size * 0.9) : 0);
+    const padV = Math.round(size * 0.5);
+    const tagFill = P.gold || P.plum, tagOn = mpReadable('#ffffff', tagFill, 4.5);
+    const strip = P.paper, ink = P.ink, sub = P.muted;
+    let y = 0, over = false; const rows = [];
+    items.forEach(it => {
+        const hAll = r.wrap(it.h.toUpperCase(), hf, textW), hl = hAll.slice(0, 2);
+        if (hAll.length > 2) over = true;
+        const sl = showHook && it.s ? r.wrap(it.s, sf, textW).slice(0, 2) : [];
+        const h = padV * 2 + hl.length * size * 1.06 + (sl.length ? Math.round(size * 0.3) + sl.length * hookSize * 1.36 : 0);
+        rows.push({ it, hl, sl, h, y }); y += h + gap;
+    });
+    const total = rows.length ? y - gap : 0;
+    if (!draw) return { h: total, rows, over };
+    rows.forEach(row => {
+        const by = draw.y + row.y;
+        r.fillRoundRect(x0, by, blockR - x0, row.h, { tl: 0, bl: 0, tr: 0, br: 0 }, tagFill);
+        r.fillRoundRect(blockR, by, x1 - blockR, row.h, 0, strip);
+        mpTrack(r, tagTrack, () => r.drawLines([(row.it.tag || '—').toUpperCase()], tf, tagX, by + (row.h - tf.size) / 2 + 1, blockR - tagX, { color: tagOn }));
+        const textH = row.hl.length * size * 1.06 + (row.sl.length ? Math.round(size * 0.3) + row.sl.length * hookSize * 1.36 : 0);
+        let ty = by + (row.h - textH) / 2;
+        r.drawLines(row.hl, hf, inX, ty, textW, { color: ink, lineHeight: 1.06 }); ty += row.hl.length * size * 1.06;
+        if (row.sl.length) r.drawLines(row.sl, sf, inX, ty + Math.round(size * 0.3), textW, { color: sub, lineHeight: 1.36 });
+        r.drawIconPath('M5 12h14M13 6l6 6-6 6', inX + textW + Math.round(size * 0.55), by + (row.h - arrow) / 2, arrow, P.accLight, 2.6);
+    });
+    return { h: total, rows };
+}
+FRESH['roundup.d'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    const items = fzRnd_items(v);
+    if (W > H * 1.2) return fzRnd_tickerWide(r, v, a, P, items);
+    mpHero(r, P, { x: 0, y: H });
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    const btnSize = pT(30), fy = H - pad - pSafeB() - fzRnd_btn(btnSize);
+    mpLogo(r, a, false, pad, top - 6, 56);
+    let y = top + 56 + pV(60);
+    const room = fy - pV(52) - y, G = mpGrow();
+    const eb = pT(26), gap = pV(16);
+    const size0 = PG.story ? 44 : 40;
+    let size = size0, showHook = true, bars;
+    const hook = PG.story ? 28 : 26;
+    const fit = () => { bars = fzRnd_bars(r, items, 0, W, pad, size, hook, showHook, P, false, gap); while (bars.over && size > 24) { size -= 2; bars = fzRnd_bars(r, items, 0, W, pad, size, hook, showHook, P, false, gap); } };
+    fit();
+    const headRoom = () => room - eb - pV(22) - pV(48) - bars.h;
+    const headMax = Math.round(pT(92) * G);
+    let hf = mpHeadMeasure(r, v.head, iW, Math.max(pV(100), headRoom()), headMax, 40);
+    if (hf.size < pT(58) || headRoom() < hf.totalH) { showHook = false; size = size0; fit(); }
+    while (headRoom() < pV(105) && size > 26) { size -= 2; bars = fzRnd_bars(r, items, 0, W, pad, size, hook, showHook, P, false, gap); }
+    hf = mpHeadMeasure(r, v.head, iW, Math.max(pV(100), headRoom()), headMax, 40);
+    const stack = eb + pV(22) + hf.totalH + pV(48) + bars.h;
+    y += Math.max(0, (room - stack) * 0.45);
+    // eyebrow with a "live" dot
+    const dot = Math.round(eb * 0.5);
+    r.fillRoundRect(pad, y + (eb - dot) / 2, dot, dot, dot / 2, P.gold || mpMix(P.plum, '#ffffff', 0.25));
+    mpEyebrow(r, v.eyebrow, pad + dot + Math.round(eb * 0.55), y, iW - dot - 20, P.onDarkSub, eb); y += eb + pV(22);
+    mpHead(r, v.head, pad, y, iW, hf.totalH + 2, P.onDark, hf.size, hf.size); y += hf.totalH + pV(48);
+    fzRnd_bars(r, items, 0, W, pad, size, hook, showHook, P, { y }, gap);
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaDark, P.onDarkSub, 'Read them all');
+};
+function fzRnd_tickerWide(r, v, a, P, items) {
+    const W = r.w, H = r.h, pad = 64, colW = Math.round(W * 0.36);
+    mpHero(r, P, { x: 0, y: H });
+    mpLogo(r, a, false, pad, pad - 8, 46);
+    const btnSize = 22, fy = H - pad - fzRnd_btn(btnSize);
+    let y = pad + 46 + 40;
+    const eb = 19, dot = 10;
+    r.fillRoundRect(pad, y + (eb - dot) / 2, dot, dot, dot / 2, P.gold || mpMix(P.plum, '#ffffff', 0.25));
+    mpEyebrow(r, v.eyebrow, pad + dot + 11, y, colW - 30, P.onDarkSub, eb); y += eb + 16;
+    mpHead(r, v.head, pad, y, colW, Math.max(80, fy - 34 - y), P.onDark, 60, 28);
+    mpFooter(r, Object.assign({}, v, { url: '' }), pad, fy, colW, btnSize, P.ctaDark, P.onDarkSub, 'Read them all');
+    // the bars: from the column gutter to the right edge
+    const x0 = pad + colW + 44, gap = 12;
+    let size = 28, bars;
+    const avail = H - 2 * 56;
+    let showHook = true;
+    bars = fzRnd_bars(r, items, x0, W, x0 + 22, size, 18, showHook, P, false, gap);
+    if (bars.h > avail) { showHook = false; bars = fzRnd_bars(r, items, x0, W, x0 + 22, size, 18, false, P, false, gap); }
+    while ((bars.h > avail || bars.over) && size > 18) { size -= 2; bars = fzRnd_bars(r, items, x0, W, x0 + 22, size, 18, showHook, P, false, gap); }
+    const by = Math.round((H - bars.h) / 2);
+    fzRnd_bars(r, items, x0, W, x0 + 22, size, 18, showHook, P, { y: by }, gap);
+    if (String(v.url || '').trim()) r.drawLines([String(v.url)], { family: 'Roboto', weight: '500', size: 18 }, x0, by + bars.h + 14, W - pad - x0, { color: P.onDarkSub, align: 'right' });
+}
+
+// ---- roundup.e — TABLE OF CONTENTS -------------------------------------------------------------
+function fzRnd_serifHead(r, text, x, y, w, maxH, color, max, min, draw) {
+    const f = r.fitFontSize(String(text || ''), { family: 'Newsreader', weight: '600' }, w, maxH, 1.08, { max: max, min: Math.min(min, max) });
+    if (draw !== false) r.as('headline', () => r.drawLines(f.lines, { family: 'Newsreader', weight: '600', size: f.size }, x, y, w, { color: color, lineHeight: 1.08 }));
+    return f;
+}
+// The contents rows: serif title, dotted leader to an index number, a quiet hook beneath.
+function fzRnd_toc(r, items, x, y, w, size, hookSize, showHook, P, draw, gap) {
+    const tf = { family: 'Newsreader', weight: '600', size: size };
+    const nf = { family: 'Oswald', weight: '700', size: Math.round(size * 0.92) };
+    const sf = { family: 'Roboto', weight: '400', size: hookSize };
+    const numW = r.textWidth('00', nf) + 4, lead = Math.round(size * 1.2);
+    const titleW = w - numW - lead;
+    let yy = y, over = false; const rows = [];
+    items.forEach((it, i) => {
+        const tAll = r.wrap(it.h, tf, titleW);
+        if (tAll.length === 2) {   // balance a two-line title so it never ends on a one-word widow
+            let bw = titleW;
+            while (bw > titleW * 0.5 && r.wrap(it.h, tf, bw - 10).length === 2) bw -= 10;
+            const bal = r.wrap(it.h, tf, bw); tAll.length = 0; bal.forEach(l => tAll.push(l));
+        }
+        const tl = tAll.slice(0, 2);
+        if (tAll.length > 2) over = true;
+        const sl = showHook && it.s ? r.wrap(it.s, sf, titleW).slice(0, 2) : [];
+        const h = tl.length * size * 1.16 + (sl.length ? Math.round(size * 0.28) + sl.length * hookSize * 1.4 : 0);
+        rows.push({ it, tl, sl, h, y: yy, n: String(i + 1).padStart(2, '0') });
+        yy += h + (i < items.length - 1 ? gap : 0);
+    });
+    const total = yy - y;
+    if (draw === false) return over ? total + 100000 : total;
+    const c = r.ctx;
+    rows.forEach((row, i) => {
+        r.drawLines(row.tl, tf, x, row.y, titleW, { color: P.ink, lineHeight: 1.16 });
+        // leader from the end of the last title line to the number
+        const lastW = r.textWidth(row.tl[row.tl.length - 1], tf);
+        const ly = row.y + (row.tl.length - 1) * size * 1.16 + size * 0.86;
+        const lx0 = x + lastW + Math.round(size * 0.35), lx1 = x + w - numW - Math.round(size * 0.3);
+        const step = Math.max(9, Math.round(size * 0.3)), dr = Math.max(1.6, size * 0.045);
+        c.save(); c.fillStyle = P.muted;
+        for (let dx = lx1; dx >= lx0; dx -= step) { c.beginPath(); c.arc(dx, ly, dr, 0, Math.PI * 2); c.fill(); }
+        c.restore();
+        const ny = row.y + (row.tl.length - 1) * size * 1.16 + (size * 0.98 - nf.size * 0.98);
+        r.drawLines([row.n], nf, x + w - numW, ny, numW, { color: P.accLight, align: 'right' });
+        if (row.sl.length) r.drawLines(row.sl, sf, x, row.y + row.tl.length * size * 1.16 + Math.round(size * 0.28), titleW, { color: P.muted, lineHeight: 1.4 });
+        if (i < rows.length - 1) r.strokeLine(x, row.y + row.h + gap / 2, x + w, row.y + row.h + gap / 2, P.line, 1.5);
+    });
+    return total;
+}
+FRESH['roundup.e'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    const items = fzRnd_items(v);
+    if (W > H * 1.2) return fzRnd_tocWide(r, v, a, P, items);
+    r.fillBg(P.paper);
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    const btnSize = pT(30), fy = H - pad - pSafeB() - fzRnd_btn(btnSize);
+    mpLogo(r, a, true, pad, top - 6, 56);
+    let y = top + 56 + pV(44);
+    // the masthead rule: heavy over hairline
+    r.rect(pad, y, iW, Math.max(4, pV(5)), P.ink); r.rect(pad, y + pV(5) + pV(6), iW, 2, P.ink);
+    y += pV(5) + pV(6) + 2 + pV(36);
+    const room = fy - pV(52) - y, G = mpGrow();
+    const eb = pT(24);
+    let size = PG.story ? 44 : 40, gap = pV(56), showHook = true, list;
+    const hook = PG.story ? 28 : 25, headMax = Math.round(pT(96) * G);
+    const meas = () => { list = fzRnd_toc(r, items, 0, 0, iW, size, hook, showHook, P, false, gap); while (list > 50000 && size > 24) { size -= 2; list = fzRnd_toc(r, items, 0, 0, iW, size, hook, showHook, P, false, gap); } };
+    meas();
+    const headRoom = () => room - eb - pV(20) - pV(56) - list;
+    const ok = () => fzRnd_serifHead(r, v.head, 0, 0, iW, Math.max(pV(100), headRoom()), P.ink, headMax, 44, false).size >= pT(54) && headRoom() >= pV(100);
+    if (!ok()) { gap = pV(42); meas(); }
+    if (!ok()) { showHook = false; gap = pV(52); meas(); }
+    while (headRoom() < pV(90) && size > 26) { size -= 2; meas(); }
+    const hf = fzRnd_serifHead(r, v.head, 0, 0, iW, Math.max(pV(100), headRoom()), P.ink, headMax, 44, false);
+    // spread: headline at the top of the stage, the list centred in what is left
+    mpEyebrow(r, v.eyebrow, pad, y, iW * 0.7, P.accLight, eb); y += eb + pV(20);
+    fzRnd_serifHead(r, v.head, pad, y, iW, hf.totalH + 2, P.ink, hf.size, hf.size); y += hf.totalH;
+    const left = fy - pV(52) - y - list;
+    y += Math.max(pV(56), Math.min(left * 0.5, pV(140)));
+    r.rect(pad, y - pV(34), Math.round(iW * 0.12), Math.max(3, pV(4)), P.gold || P.plum);
+    fzRnd_toc(r, items, pad, y, iW, size, hook, showHook, P, true, gap);
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaLight, P.muted, 'Read them all');
+};
+function fzRnd_tocWide(r, v, a, P, items) {
+    const W = r.w, H = r.h, pad = 64, colW = Math.round(W * 0.36);
+    r.fillBg(P.paper);
+    mpLogo(r, a, true, pad, pad - 8, 46);
+    const btnSize = 22, fy = H - pad - fzRnd_btn(btnSize);
+    let y = pad + 46 + 34;
+    r.rect(pad, y, colW, 4, P.ink); r.rect(pad, y + 9, colW, 2, P.ink); y += 11 + 26;
+    mpEyebrow(r, v.eyebrow, pad, y, colW, P.accLight, 18); y += 18 + 14;
+    fzRnd_serifHead(r, v.head, pad, y, colW, Math.max(80, fy - 30 - y), P.ink, 58, 28);
+    mpFooter(r, Object.assign({}, v, { url: '' }), pad, fy, colW, btnSize, P.ctaLight, P.muted, 'Read them all');
+    const x0 = pad + colW + 56, w = W - pad - x0;
+    r.rect(x0 - 28, pad, 2, H - pad * 2, P.line);
+    let size = 30, gap = 34, showHook = true;
+    const avail = H - pad * 2 - 30;
+    let lh = fzRnd_toc(r, items, 0, 0, w, size, 19, true, P, false, gap);
+    if (lh > avail) { gap = 24; lh = fzRnd_toc(r, items, 0, 0, w, size, 19, true, P, false, gap); }
+    if (lh > avail) { showHook = false; lh = fzRnd_toc(r, items, 0, 0, w, size, 19, false, P, false, gap); }
+    while (lh > avail && size > 20) { size -= 2; lh = fzRnd_toc(r, items, 0, 0, w, size, 19, showHook, P, false, gap); }
+    const ly = Math.round((H - lh) / 2) - 10;
+    fzRnd_toc(r, items, x0, ly, w, size, 19, showHook, P, true, gap);
+    if (String(v.url || '').trim()) r.drawLines([String(v.url)], { family: 'Roboto', weight: '500', size: 18 }, x0, H - pad - 4, w, { color: P.muted, align: 'right' });
+}
+
+// ---- podcast ---------------------------------------------------------------------------------------------
+// ===================== PODCAST — fresh directions, December 2026 =====================
+//   podcast.d  The Sound Ring   dark — a radial equaliser ring is the hero, the guest small at its centre
+//   podcast.e  Cover Art        dark — the show's square cover tile, presented like a podcast app's
+//                                      now-playing screen (title, scrubber, transport) on a brand surface
+// Built on the mp* toolkit; every colour derives from the Brand Kit. Guest photo optional: without one
+// the ring holds the guest's initials and the cover tile carries the show mark alone.
+
+function fzPod_initials(name) {
+    const p = String(name || '').trim().split(/\s+/).filter(Boolean);
+    return ((p[0] || 'G').charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase();
+}
+// A guest disc: photo clipped to a circle, or brand initials when there is no photo.
+function fzPod_circle(r, cx, cy, d, color) {
+    const c = r.ctx; c.save(); c.fillStyle = color; c.beginPath(); c.arc(cx, cy, d / 2, 0, Math.PI * 2); c.fill(); c.restore();
+    r._tr('fill', { x: cx - d / 2, y: cy - d / 2, w: d, h: d, color: color });
+}
+function fzPod_disc(r, img, cx, cy, d, P, name) {
+    if (img) {
+        const c = r.ctx; c.save(); c.beginPath(); c.arc(cx, cy, d / 2, 0, Math.PI * 2); c.clip();
+        r.drawCover(img, cx - d / 2, cy - d / 2, d, d, 0.5, 0.3, 0, 1); c.restore();
+    } else {
+        fzPod_circle(r, cx, cy, d, P.plum);
+        const fs = Math.round(d * 0.36);
+        r.drawLines([fzPod_initials(name)], { family: 'Oswald', weight: '700', size: fs }, cx - d / 2, cy - fs * 0.62, d, { color: mpReadable('#ffffff', P.plum, 4.5), align: 'center' });
+    }
+}
+function fzPod_amp(i, n) {
+    // deterministic and mirrored left/right, so the ring reads as one designed mark
+    i = Math.min(i, n - i);
+    const t = i / n;
+    const v = Math.abs(Math.sin(i * 1.93) * 0.5 + Math.sin(i * 0.61 + 1.2) * 0.32 + Math.sin(i * 3.7) * 0.18);
+    return 0.3 + 0.7 * Math.min(1, v * 1.15) * (0.75 + 0.25 * Math.cos(t * Math.PI * 4));
+}
+// The ring: N bars radiating out from just beyond the guest disc.
+function fzPod_ring(r, cx, cy, R, img, P, name) {
+    const c = r.ctx, inner = R * 0.36, n = 72, span = R - inner - R * 0.07;
+    const base = mpMix(P.deep, '#ffffff', 0.34), hot = P.gold || mpMix(P.plum, '#ffffff', 0.32);
+    c.save(); c.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+        const ang = -Math.PI / 2 + (i / n) * Math.PI * 2;
+        const len = Math.max(R * 0.04, span * fzPod_amp(i, n));
+        const r0 = inner + R * 0.06;
+        c.strokeStyle = (i % 7 === 0 || i % 7 === 3) ? hot : base;
+        c.lineWidth = Math.max(4, R * 0.032);
+        c.beginPath(); c.moveTo(cx + Math.cos(ang) * r0, cy + Math.sin(ang) * r0);
+        c.lineTo(cx + Math.cos(ang) * (r0 + len), cy + Math.sin(ang) * (r0 + len)); c.stroke();
+    }
+    // a thin halo and the guest
+    c.strokeStyle = hot; c.lineWidth = Math.max(2, R * 0.012);
+    c.beginPath(); c.arc(cx, cy, inner + R * 0.025, 0, Math.PI * 2); c.stroke();
+    c.restore();
+    fzPod_disc(r, img, cx, cy, inner * 2 - R * 0.02, P, name);
+}
+
+FRESH['podcast.d'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h, img = a.featured || null;
+    if (W > H * 1.2) return fzPod_ringWide(r, v, a, P, img);
+    mpHero(r, P, { x: 0, y: H });
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    mpLogo(r, a, false, pad, top - 6, 56);
+    const eyebrow = [v.show, v.ep].filter(t => String(t || '').trim()).join('  ·  ');
+    let y = top + 56 + pV(44);
+    const G = mpGrow(), eb = pT(26), gz = Math.round(pT(32) * G), rz = Math.round(pT(27) * G);
+    const room = fy - pV(48) - y;
+    // text block first (eyebrow, headline, guest line), the ring gets what is left
+    const sq = !PG.story && H < W * 1.1, showRole = !!v.role && !sq;
+    const guestH = gz * 1.2 + (showRole ? pV(8) + rz * 1.3 : 0);
+    const ringMin = Math.min(iW * 0.94, room * (PG.story ? 0.6 : (sq ? 0.56 : 0.58)));
+    const hf = mpHeadMeasure(r, v.head, iW, Math.max(pV(100), room - ringMin - pV(40) - eb - pV(20) - pV(28) - guestH), Math.round(pT(70) * G), 36);
+    const textH = eb + pV(20) + hf.totalH + pV(28) + guestH;
+    const ringD = Math.min(iW * 0.94, room - textH - pV(40));
+    const slack = room - textH - pV(40) - ringD;
+    const cy = y + slack * 0.35 + ringD / 2;
+    fzPod_ring(r, W / 2, cy, ringD / 2, img, P, v.guest);
+    y = cy + ringD / 2 + pV(40) + slack * 0.3;
+    mpEyebrow(r, eyebrow, pad, y, iW, P.onDarkSub, eb); y += eb + pV(20);
+    mpHead(r, v.head, pad, y, iW, hf.totalH + 2, P.onDark, hf.size, hf.size); y += hf.totalH + pV(28);
+    if (v.guest) r.drawLines(['WITH ' + String(v.guest).toUpperCase()], { family: 'Oswald', weight: '500', size: gz }, pad, y, iW, { color: P.onDark });
+    if (showRole) r.drawLines([String(v.role)], { family: 'Roboto', weight: '400', size: rz }, pad, y + gz * 1.2 + pV(8), iW, { color: P.onDarkSub });
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaDark, P.onDarkSub, 'Listen now');
+};
+function fzPod_ringWide(r, v, a, P, img) {
+    const W = r.w, H = r.h, pad = 64, colW = Math.round(W * 0.5);
+    mpHero(r, P, { x: 0, y: H });
+    mpLogo(r, a, false, pad, pad - 8, 46);
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    const eyebrow = [v.show, v.ep].filter(t => String(t || '').trim()).join('  ·  ');
+    let y = pad + 46 + 38;
+    mpEyebrow(r, eyebrow, pad, y, colW, P.onDarkSub, 19); y += 19 + 14;
+    const guestH = v.guest ? 26 * 1.2 + (v.role ? 6 + 21 * 1.3 : 0) : 0;
+    const hf = mpHead(r, v.head, pad, y, colW, Math.max(70, fy - 30 - y - 20 - guestH), P.onDark, 56, 28); y += hf.totalH + 18;
+    if (v.guest) r.drawLines(['WITH ' + String(v.guest).toUpperCase()], { family: 'Oswald', weight: '500', size: 26 }, pad, y, colW, { color: P.onDark });
+    if (v.role) r.drawLines([String(v.role)], { family: 'Roboto', weight: '400', size: 21 }, pad, y + 26 * 1.2 + 6, colW, { color: P.onDarkSub });
+    mpFooter(r, Object.assign({}, v, { url: '' }), pad, fy, colW, btnSize, P.ctaDark, P.onDarkSub, 'Listen now');
+    const R = Math.min((H - 70) / 2, (W - pad - (pad + colW + 40)) / 2);
+    const cx = W - pad - R + 10, cy = H / 2 + 14;
+    fzPod_ring(r, cx, cy, R, img, P, v.guest);
+}
+
+// ---- podcast.e — COVER ART ---------------------------------------------------------------------
+// The square cover: plum, the show name set huge, the episode number, sound arcs, the guest disc.
+function fzPod_tile(r, x, y, S, v, img, P) {
+    const c = r.ctx, rad = Math.round(S * 0.045);
+    c.save(); c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = S * 0.09; c.shadowOffsetY = S * 0.04;
+    r.fillRoundRect(x, y, S, S, rad, P.plum); c.restore();
+    c.save(); r.roundRectPath(x, y, S, S, rad); c.clip();
+    r.linearGradient(x, y, S, S, [[0, mpMix(P.plum, '#ffffff', 0.08)], [1, mpMix(P.plum, '#000000', 0.32)]], 'br');
+    // sound arcs from the lower-right corner
+    c.strokeStyle = mpMix(P.plum, '#ffffff', 0.16); c.lineWidth = Math.max(2, S * 0.012);
+    for (let k = 1; k <= 7; k++) { c.beginPath(); c.arc(x + S, y + S, S * 0.13 * k, Math.PI, Math.PI * 1.5); c.stroke(); }
+    c.restore();
+    const ip = Math.round(S * 0.075), on = '#ffffff';
+    // episode number, top-left
+    const ep = String(v.ep || '').toUpperCase();
+    if (ep) mpTrack(r, Math.round(S * 0.006), () => r.drawLines([ep], { family: 'Oswald', weight: '500', size: Math.round(S * 0.05) }, x + ip, y + ip, S * 0.5, { color: on }));
+    // guest disc, top-right, ringed
+    const d = Math.round(S * 0.3), gx = x + S - ip - d / 2, gy = y + ip + d / 2;
+    fzPod_circle(r, gx, gy, d + S * 0.024, P.gold || '#ffffff');
+    fzPod_disc(r, img, gx, gy, d, Object.assign({}, P, { plum: P.deep }), v.guest);
+    // show name, huge, bottom-left
+    const show = String(v.show || 'Podcast').toUpperCase();
+    const words = show.split(/\s+/);
+    const lines = words.length > 1 ? [words.slice(0, -1).join(' '), words[words.length - 1]] : [show];
+    const f = { family: 'Oswald', weight: '700', size: 100 };
+    const widest = Math.max.apply(null, lines.map(l => r.textWidth(l, f)));
+    const sz = Math.floor(Math.min(S * 0.26, 100 * (S - ip * 2) * 0.96 / widest));
+    const gl = v.guest ? Math.round(S * 0.042) : 0;
+    const by = y + S - ip - (gl ? gl * 1.3 + S * 0.03 : 0) - lines.length * sz * 0.95;
+    r.drawLines(lines, { family: 'Oswald', weight: '700', size: sz }, x + ip - sz * 0.02, by, S - ip * 2, { color: on, lineHeight: 0.95 });
+    if (gl) mpTrack(r, Math.round(gl * 0.12), () => r.drawLines(['WITH ' + String(v.guest).toUpperCase()], { family: 'Oswald', weight: '500', size: gl }, x + ip, y + S - ip - gl * 1.15, S - ip * 2, { color: on }));
+}
+// Now-playing chrome: scrubber with times, then transport (back 15 · play · forward 30).
+// Now-playing chrome: a scrubber, partly played, with elapsed and remaining time.
+function fzPod_player(r, x, y, w, s, P, draw) {
+    const trackY = y + s * 0.5, knob = Math.round(s * 0.62);
+    const tf = { family: 'Roboto', weight: '500', size: Math.round(s * 0.62) };
+    const total = s + Math.round(s * 0.4) + tf.size * 1.2;
+    if (draw === false) return total;
+    const done = 0.34;
+    r.fillRoundRect(x, trackY - s * 0.1, w, s * 0.2, s * 0.1, mpMix(P.deep, '#ffffff', 0.22));
+    r.fillRoundRect(x, trackY - s * 0.1, w * done, s * 0.2, s * 0.1, P.onDark);
+    r.fillRoundRect(x + w * done - knob / 2, trackY - knob / 2, knob, knob, knob / 2, P.onDark);
+    const ty = y + s + Math.round(s * 0.4);
+    r.drawLines(['14:52'], tf, x, ty, w, { color: P.onDarkSub });
+    r.drawLines(['-29:08'], tf, x, ty, w, { color: P.onDarkSub, align: 'right' });
+    return total;
+}
+function fzPod_title(r, text, x, y, w, maxH, color, max, min, draw) {
+    const f = r.fitFontSize(String(text || ''), { family: 'Plus Jakarta Sans', weight: '800' }, w, maxH, 1.14, { max: max, min: Math.min(min, max) });
+    if (draw !== false) r.as('headline', () => r.drawLines(f.lines, { family: 'Plus Jakarta Sans', weight: '800', size: f.size }, x, y, w, { color: color, lineHeight: 1.14 }));
+    return f;
+}
+FRESH['podcast.e'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h, img = a.featured || null;
+    if (W > H * 1.2) return fzPod_coverWide(r, v, a, P, img);
+    r.linearGradient(0, 0, W, H, [[0, P.deep2], [1, mpMix(P.deep, P.plum, 0.35)]], 'bottom');
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    mpLogo(r, a, false, pad, top - 6, 56);
+    let y = top + 56 + pV(48);
+    const room = fy - pV(48) - y, G = mpGrow();
+    const mz = Math.round(pT(28) * G), ps = Math.round(pT(32) * G);
+    const meta = [v.guest, v.role].filter(Boolean).join(' · ');
+    const square = !PG.story && H < W * 1.1;
+    if (square) {
+        // side by side: the cover on the left, the episode on the right
+        const S = Math.min(Math.round(iW * 0.5), room - 10), cx = pad + S + 52, cw = W - pad - cx;
+        const ty = y + (room - S) / 2;
+        fzPod_tile(r, pad, ty, S, v, img, P);
+        const pl = fzPod_player(r, 0, 0, cw, ps, P, false);
+        const metaL = meta ? r.wrap(meta, { family: 'Roboto', weight: '400', size: mz }, cw).slice(0, 2) : [];
+        const hf = fzPod_title(r, v.head, 0, 0, cw, S - pl - metaL.length * mz * 1.35 - 70, P.onDark, 50, 28, false);
+        let yy = ty + (S - (hf.totalH + 18 + metaL.length * mz * 1.35 + 52 + pl)) / 2;
+        fzPod_title(r, v.head, cx, yy, cw, hf.totalH + 2, P.onDark, hf.size, hf.size); yy += hf.totalH + 18;
+        if (metaL.length) r.drawLines(metaL, { family: 'Roboto', weight: '400', size: mz }, cx, yy, cw, { color: P.onDarkSub, lineHeight: 1.35 });
+        yy += metaL.length * mz * 1.35 + 52;
+        fzPod_player(r, cx, yy, cw, ps, P);
+    } else {
+        const pl = fzPod_player(r, 0, 0, iW, ps, P, false);
+        const metaH = meta ? mz * 1.35 : 0;
+        const hf0 = fzPod_title(r, v.head, 0, 0, iW, pV(140), P.onDark, Math.round(pT(48) * G), 30, false);
+        const below = pV(40) + hf0.totalH + pV(14) + metaH + pV(36) + pl;
+        const S = Math.round(Math.min(iW * (PG.story ? 0.92 : 0.8), room - below));
+        let yy = y + Math.max(0, (room - below - S) * 0.4);
+        fzPod_tile(r, pad + (iW - S) / 2, yy, S, v, img, P); yy += S + pV(40);
+        fzPod_title(r, v.head, pad, yy, iW, hf0.totalH + 2, P.onDark, hf0.size, hf0.size); yy += hf0.totalH + pV(14);
+        if (meta) r.drawLines([meta], { family: 'Roboto', weight: '400', size: mz }, pad, yy, iW, { color: P.onDarkSub });
+        yy += metaH + pV(36);
+        fzPod_player(r, pad, yy + Math.max(0, (fy - pV(48) - yy - pl) * 0.5), iW, ps, P);
+    }
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaDark, P.onDarkSub, 'Play the episode');
+};
+function fzPod_coverWide(r, v, a, P, img) {
+    const W = r.w, H = r.h, pad = 56;
+    r.linearGradient(0, 0, W, H, [[0, P.deep2], [1, mpMix(P.deep, P.plum, 0.35)]], 'right');
+    const S = H - pad * 2;
+    fzPod_tile(r, pad, pad, S, v, img, P);
+    const cx = pad + S + 56, cw = W - pad - cx;
+    mpLogo(r, a, false, cx, pad - 4, 44);
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    let y = pad + 44 + 32;
+    const meta = [v.guest, v.role].filter(Boolean).join(' · ');
+    const pl = fzPod_player(r, 0, 0, cw, 32, P, false);
+    const metaH = meta ? 21 * 1.35 : 0;
+    const hf = fzPod_title(r, v.head, cx, y, cw, Math.max(60, fy - 28 - y - 12 - metaH - 24 - pl), P.onDark, 40, 24); y += hf.totalH + 12;
+    if (meta) r.drawLines([meta], { family: 'Roboto', weight: '400', size: 21 }, cx, y, cw, { color: P.onDarkSub });
+    y += metaH + 24;
+    fzPod_player(r, cx, y + Math.max(0, (fy - 28 - y - pl) / 2), cw, 32, P);
+    mpFooter(r, v, cx, fy, cw, btnSize, P.ctaDark, P.onDarkSub, 'Play the episode');
+}
+
+// ---- merch -----------------------------------------------------------------------------------------------
+// ===================== MERCH — fresh directions, December 2026 =====================
+//   merch.d  The Lookbook    — the product photo near full-bleed inside a thin page frame, editorial serif
+//                              type over a deep scrim; a small round price sticker only when a price is set
+//   merch.e  The Swing Tag   — a drawn hanging swing tag (string, grommet, notched shape, barcode) carries the
+//                              product name and price, hanging off the edge of the product photo
+// Built on the mp* toolkit; all colour is brand-derived. Without a photo both draw a lit "studio backdrop"
+// (and the Lookbook a drawn garment), so neither ever shows an empty frame.
+
+function fzMer_rgba(hex, al) { const n = mpHex(hex) || 0; return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + al + ')'; }
+// The stand-in: a deep studio sweep with a soft light and a floor shadow.
+function fzMer_backdrop(r, x, y, w, h, P, floorY) {
+    const c = r.ctx;
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+    r.linearGradient(x, y, w, h, [[0, mpMix(P.deep, '#ffffff', 0.1)], [0.62, P.deep], [1, P.deep2]], 'bottom');
+    r.radialGlow(x + w * 0.5, y + h * 0.38, Math.max(w, h) * 0.55, fzMer_rgba(mpMix(P.deep, '#ffffff', 0.35), 0.45), fzMer_rgba(P.deep, 0));
+    c.fillStyle = 'rgba(0,0,0,0.28)'; if (floorY !== null) { c.beginPath(); c.ellipse(x + w / 2, floorY || y + h * 0.84, w * 0.26, h * 0.03, 0, 0, Math.PI * 2); c.fill(); }
+    c.restore();
+}
+// A drawn tee, centred at (cx, cy), `s` wide — the Lookbook's stand-in garment.
+// The Swing Tag's stand-in: the backdrop with the brand mark set large and faint, clear of the tag.
+function fzMer_watermark(r, a, x, y, w, h) {
+    const lg = a.logoW || a.logoC; if (!lg) return;
+    const lw = Math.min(w, h * 0.5 * lg.width / lg.height), lh = lw * lg.height / lg.width;
+    r.drawContain(lg, x + (w - lw) / 2, y + (h - lh) / 2, lw, lh, { alpha: 0.09 });
+}
+function fzMer_tee(r, cx, cy, s, P) {
+    const c = r.ctx, u = s / 100;
+    c.save(); c.translate(cx - 50 * u, cy - 52 * u);
+    c.beginPath();
+    c.moveTo(36 * u, 2 * u); c.quadraticCurveTo(50 * u, 14 * u, 64 * u, 2 * u);
+    c.lineTo(86 * u, 10 * u); c.lineTo(100 * u, 34 * u); c.lineTo(84 * u, 42 * u); c.lineTo(78 * u, 32 * u);
+    c.lineTo(78 * u, 104 * u); c.lineTo(22 * u, 104 * u); c.lineTo(22 * u, 32 * u); c.lineTo(16 * u, 42 * u);
+    c.lineTo(0, 34 * u); c.lineTo(14 * u, 10 * u); c.closePath();
+    c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = 30 * u; c.shadowOffsetY = 10 * u;
+    c.fillStyle = mpMix('#ffffff', P.deep, 0.06); c.fill();
+    c.shadowColor = 'transparent';
+    c.strokeStyle = mpMix('#ffffff', P.deep, 0.18); c.lineWidth = Math.max(1.5, 0.8 * u);
+    c.beginPath(); c.moveTo(36 * u, 2 * u); c.quadraticCurveTo(50 * u, 20 * u, 64 * u, 2 * u); c.stroke();
+    c.beginPath(); c.moveTo(22 * u, 32 * u); c.lineTo(22 * u, 40 * u); c.moveTo(78 * u, 32 * u); c.lineTo(78 * u, 40 * u); c.stroke();
+    // a small chest mark in the brand colour
+    c.fillStyle = P.plum; c.fillRect(60 * u, 30 * u, 9 * u, 9 * u);
+    c.restore();
+}
+function fzMer_serif(r, text, x, y, w, maxH, color, max, min, draw) {
+    const f = r.fitFontSize(String(text || ''), { family: 'Newsreader', weight: '600' }, w, maxH, 1.06, { max: max, min: Math.min(min, max) });
+    if (draw !== false) r.as('headline', () => r.drawLines(f.lines, { family: 'Newsreader', weight: '600', size: f.size }, x, y, w, { color: color, lineHeight: 1.06 }));
+    return f;
+}
+function fzMer_logoOnPhoto(r, a, x, y, h) {
+    const lg = a.logoW || a.logoC; if (!lg) return;
+    r.ctx.save(); r.ctx.shadowColor = 'rgba(0,0,0,0.5)'; r.ctx.shadowBlur = 16;
+    r.drawContain(lg, x, y, Math.min(h * lg.width / lg.height, 240), h, {}); r.ctx.restore();
+}
+// A round price sticker (only drawn when a price is set).
+function fzMer_sticker(r, cx, cy, d, price, P) {
+    const fill = P.gold || P.plum, on = mpReadable('#ffffff', fill, 4.5), c = r.ctx;
+    c.save(); c.fillStyle = fill; c.beginPath(); c.arc(cx, cy, d / 2, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = on; c.lineWidth = 2; c.setLineDash([4, 5]); c.beginPath(); c.arc(cx, cy, d / 2 - d * 0.07, 0, Math.PI * 2); c.stroke(); c.restore();
+    r._tr('fill', { x: cx - d / 2, y: cy - d / 2, w: d, h: d, color: fill });
+    const f = r.fitFontSize(String(price), { family: 'Oswald', weight: '700' }, d * 0.72, d * 0.42, 1, { max: Math.round(d * 0.34), min: 14 });
+    r.drawLines(f.lines, { family: 'Oswald', weight: '700', size: f.size }, cx - d / 2, cy - f.size * 0.56, d, { color: on, align: 'center' });
+}
+
+// ---- merch.d — THE LOOKBOOK --------------------------------------------------------------------
+FRESH['merch.d'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h, img = a.featured || null;
+    if (W > H * 1.2) return fzMer_lookWide(r, v, a, P, img);
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    // the photo, full-bleed
+    if (img) r.drawCover(img, 0, 0, W, H, 0.5, 0.4, 0, 1);
+    else { const ts = Math.min(W * 0.44, H * 0.27), tcy = top + 56 + ts * 0.62; fzMer_backdrop(r, 0, 0, W, H, P, tcy + ts * 0.62); fzMer_tee(r, W / 2, tcy, ts, P); }
+    // scrims: a light one under the logo, a deep one under the type
+    r.linearGradient(0, 0, W, H * 0.22, [[0, fzMer_rgba(P.deep2, 0.55)], [1, fzMer_rgba(P.deep2, 0)]], 'bottom');
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    const G = mpGrow(), eb = pT(24), sz = Math.round(pT(32) * G);
+    const subH = mpBody(r, v.sub, 0, 0, iW, sz, '#ffffff', 2, '400', false);
+    const price = String(v.price || '').trim();
+    const nameW = price ? iW - pT(170) - 24 : iW;
+    const nf = fzMer_serif(r, v.name, 0, 0, nameW, pV(250), '#ffffff', Math.round(pT(92) * G), 44, false);
+    const blockH = eb + pV(22) + nf.totalH + pV(22) + subH;
+    const by = fy - pV(52) - blockH;
+    const scrTop = Math.max(H * 0.22, by - pV(360));
+    if (img) r.linearGradient(0, scrTop, W, H - scrTop, [[0, fzMer_rgba(P.deep2, 0)], [0.4, fzMer_rgba(P.deep2, 0.8)], [1, fzMer_rgba(P.deep2, 0.95)]], 'bottom');
+    // the page frame
+    const m = Math.round(W * 0.028), c = r.ctx;
+    c.save(); c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 2; c.strokeRect(m, m, W - m * 2, H - m * 2); c.restore();
+    fzMer_logoOnPhoto(r, a, pad, top - 6, 56);
+    let y = by;
+    const look = [v.look, v.kicker].filter(t => String(t || '').trim()).join('  —  ');
+    mpEyebrow(r, look, pad, y, iW, '#ffffff', eb); y += eb + pV(22);
+    fzMer_serif(r, v.name, pad, y, nameW, nf.totalH + 2, '#ffffff', nf.size, nf.size);
+    if (price) { const d = pT(170); fzMer_sticker(r, W - pad - d / 2, y + Math.min(nf.totalH, d) / 2, d, price, P); }
+    y += nf.totalH + pV(22);
+    mpBody(r, v.sub, pad, y, iW, sz, mpMix('#ffffff', P.deep, 0.12), 2);
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaDark, mpMix('#ffffff', P.deep, 0.12), 'Shop the look');
+};
+function fzMer_lookWide(r, v, a, P, img) {
+    const W = r.w, H = r.h, pad = 64, split = Math.round(W * 0.44);
+    r.fillBg(P.paper);
+    if (img) r.drawCover(img, split, 0, W - split, H, 0.5, 0.45, 0, 1);
+    else { fzMer_backdrop(r, split, 0, W - split, H, P, H * 0.47 + H * 0.33); fzMer_tee(r, split + (W - split) / 2, H * 0.45, H * 0.52, P); }
+    const m = 18, c = r.ctx;
+    c.save(); c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 2; c.strokeRect(split + m, m, W - split - m * 2, H - m * 2); c.restore();
+    const colW = split - pad - 44;
+    mpLogo(r, a, true, pad, pad - 8, 46);
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    let y = pad + 46 + 40;
+    const look = [v.look, v.kicker].filter(t => String(t || '').trim()).join('  —  ');
+    mpEyebrow(r, look, pad, y, colW, P.accLight, 18); y += 18 + 14;
+    const subH = mpBody(r, v.sub, 0, 0, colW, 21, P.ink, 2, '400', false);
+    const nf = fzMer_serif(r, v.name, pad, y, colW, Math.max(70, fy - 30 - y - 14 - subH), P.ink, 58, 28); y += nf.totalH + 14;
+    mpBody(r, v.sub, pad, y, colW, 21, P.muted, 2);
+    mpFooter(r, Object.assign({}, v, { url: '' }), pad, fy, colW, btnSize, P.ctaLight, P.muted, 'Shop the look');
+    const price = String(v.price || '').trim();
+    if (price) fzMer_sticker(r, W - 40 - 66, H - 40 - 66, 132, price, P);
+}
+
+// ---- merch.e — THE SWING TAG -------------------------------------------------------------------
+// The tag: notched top corners, a grommet, kicker / name / price / barcode. Drawn rotated by `rot`
+// around its hole, so it hangs. Returns nothing; everything is traced.
+function fzMer_tagMeasure(r, v, tw) {
+    const ip = Math.round(tw * 0.1), w = tw - ip * 2;
+    const nf = mpHeadMeasure(r, v.name, w, tw * 0.62, Math.round(tw * 0.15), 22, 1.02);
+    const price = String(v.price || '').trim();
+    const pz = Math.round(tw * 0.2);
+    const top = tw * 0.3;                                   // hole + kicker area
+    const h = top + tw * 0.06 + nf.totalH + tw * 0.07 + (price ? pz * 1.05 + tw * 0.06 : 0) + tw * 0.13 + ip;
+    return { nf, h: Math.round(h), ip, w, pz, price };
+}
+function fzMer_tag(r, v, hx, hy, tw, rot, P) {
+    const M = fzMer_tagMeasure(r, v, tw), th = M.h, c = r.ctx;
+    const fill = P.plum, on = mpReadable('#ffffff', fill, 4.5), sub = mpReadable(mpMix('#ffffff', fill, 0.25), fill, 4.5);
+    const x = -tw / 2, y = -tw * 0.13, cut = tw * 0.2;   // local coordinates: the hole is at the origin
+    c.save(); c.translate(hx, hy); c.rotate(rot);
+    // body
+    c.save(); c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = tw * 0.08; c.shadowOffsetX = tw * 0.02; c.shadowOffsetY = tw * 0.04;
+    c.beginPath(); c.moveTo(x + cut, y); c.lineTo(x + tw - cut, y); c.lineTo(x + tw, y + cut); c.lineTo(x + tw, y + th);
+    c.lineTo(x, y + th); c.lineTo(x, y + cut); c.closePath(); c.fillStyle = fill; c.fill(); c.restore();
+    r._tr('fill', { x: x, y: y, w: tw, h: th, color: fill });
+    // stitched edge
+    c.save(); c.strokeStyle = mpMix(fill, '#ffffff', 0.35); c.lineWidth = Math.max(1.5, tw * 0.005); c.setLineDash([tw * 0.02, tw * 0.016]);
+    const e = tw * 0.04;
+    c.beginPath(); c.moveTo(x + cut + e * 0.4, y + e); c.lineTo(x + tw - cut - e * 0.4, y + e); c.lineTo(x + tw - e, y + cut + e * 0.4); c.lineTo(x + tw - e, y + th - e);
+    c.lineTo(x + e, y + th - e); c.lineTo(x + e, y + cut + e * 0.4); c.closePath(); c.stroke(); c.restore();
+    // grommet
+    const gr = tw * 0.055;
+    c.save(); c.fillStyle = mpMix('#ffffff', P.deep, 0.15); c.beginPath(); c.arc(0, 0, gr * 1.55, 0, Math.PI * 2); c.fill();
+    c.fillStyle = P.paper; c.beginPath(); c.arc(0, 0, gr, 0, Math.PI * 2); c.fill(); c.restore();
+    // copy
+    let ty = tw * 0.1;
+    const kz = Math.round(tw * 0.05);
+    if (String(v.kicker || '').trim()) mpTrack(r, Math.round(kz * 0.18), () => r.drawLines([String(v.kicker).toUpperCase()], { family: 'Oswald', weight: '500', size: kz }, x + M.ip, ty, M.w, { color: sub, align: 'center' }));
+    ty = tw * 0.17 + tw * 0.06;
+    r.strokeLine(x + M.ip, ty - tw * 0.03, x + tw - M.ip, ty - tw * 0.03, mpMix(fill, '#ffffff', 0.4), Math.max(1.5, tw * 0.005));
+    const lines = M.nf.lines;
+    mpTrack(r, 1, () => r.as('headline', () => r.drawLines(lines, { family: 'Oswald', weight: '700', size: M.nf.size }, x + M.ip, ty, M.w, { color: on, align: 'center', lineHeight: 1.02 })));
+    ty += M.nf.totalH + tw * 0.07;
+    if (M.price) {
+        r.drawLines([M.price], { family: 'Oswald', weight: '700', size: M.pz }, x + M.ip, ty, M.w, { color: on, align: 'center' });
+        ty += M.pz * 1.05 + tw * 0.06;
+    }
+    // barcode
+    const bw = tw * 0.5, bx = -bw / 2, bh = tw * 0.08;
+    c.save(); c.fillStyle = on;
+    let px = bx; let k = 0;
+    while (px < bx + bw) { const wv = [2, 1, 3, 1, 1, 2, 1, 3][k % 8] * tw * 0.0045; c.fillRect(px, ty, wv, bh); px += wv + [1, 2, 1, 1, 2, 1, 3, 1][k % 8] * tw * 0.0045; k++; }
+    c.restore();
+    c.restore();
+    return th;
+}
+// The string: from above the canvas (or a fixing point) down to the grommet, with a slight sag.
+function fzMer_string(r, x0, y0, hx, hy, P) {
+    const c = r.ctx, cx = (x0 + hx) / 2 + 16, cy = (y0 + hy) / 2;
+    c.save(); c.lineCap = 'round';
+    c.shadowColor = 'rgba(0,0,0,0.3)'; c.shadowBlur = 6; c.shadowOffsetY = 2;
+    c.strokeStyle = P.deep2; c.lineWidth = 5;
+    c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(cx, cy, hx, hy); c.stroke();
+    c.shadowColor = 'transparent'; c.strokeStyle = mpMix('#ffffff', P.deep, 0.2); c.lineWidth = 2;
+    c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(cx, cy, hx, hy); c.stroke();
+    c.restore();
+}
+FRESH['merch.e'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h, img = a.featured || null;
+    if (W > H * 1.2) return fzMer_tagWide(r, v, a, P, img);
+    r.fillBg(P.paper);
+    const pad = pPad(), iW = W - pad * 2, top = pTop();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    const G = mpGrow(), sz = Math.round(pT(29) * G), tz = Math.round(pT(23) * G);
+    const tw = Math.round(iW * (PG.story ? 0.52 : 0.46));
+    const M = fzMer_tagMeasure(r, v, tw);
+    // photo: full-bleed, down to where the copy column needs to start
+    // Story: the copy runs full width under the tag; other sizes: in a column beside it
+    const stack = !!PG.story;
+    const colX = stack ? pad : pad + tw + pV(40) + 10, colW = W - pad - colX;
+    const subH = mpBody(r, v.sub, 0, 0, colW, sz, P.ink, 7, '400', false);
+    const trustH = v.trust ? r.wrap(String(v.trust), { family: 'Roboto', weight: '500', size: tz }, colW).length * tz * 1.4 + pV(18) : 0;
+    const below = stack ? M.h * 0.5 + pV(48) + subH + trustH : Math.max(M.h * 0.5 + pV(30), subH + trustH + pV(40));
+    const photoH = Math.round(Math.min(H * 0.62, fy - pV(44) - below));
+    if (img) r.drawCover(img, 0, 0, W, photoH, 0.5, 0.45, 0, 1);
+    else { fzMer_backdrop(r, 0, 0, W, photoH, P, null); const wy = top + 56 + pV(50); fzMer_watermark(r, a, pad + tw + 40, wy, W - pad - (pad + tw + 40), photoH - pV(40) - wy); }
+    r.linearGradient(0, 0, W, Math.min(photoH, H * 0.2), [[0, fzMer_rgba(P.deep2, 0.5)], [1, fzMer_rgba(P.deep2, 0)]], 'bottom');
+    fzMer_logoOnPhoto(r, a, pad, top - 6, 56);
+    // the tag hangs across the photo's bottom edge
+    const hx = pad + tw / 2, tagTop = photoH - M.h * 0.5, hy = tagTop + tw * 0.13;
+    fzMer_string(r, hx + tw * 0.12, -6, hx, hy, P);
+    fzMer_tag(r, v, hx, hy, tw, -0.05, P);
+    // copy column, right of the tag, under the photo
+    let y = stack ? photoH + M.h * 0.5 + pV(48) : photoH + pV(40);
+    mpBody(r, v.sub, colX, y, colW, sz, P.ink, 7); y += subH + pV(18);
+    if (v.trust) r.drawLines(r.wrap(String(v.trust), { family: 'Roboto', weight: '500', size: tz }, colW), { family: 'Roboto', weight: '500', size: tz }, colX, y, colW, { color: P.muted, lineHeight: 1.4 });
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaLight, P.muted, 'Get yours');
+};
+function fzMer_tagWide(r, v, a, P, img) {
+    const W = r.w, H = r.h, pad = 64, split = Math.round(W * 0.5);
+    r.fillBg(P.paper);
+    if (img) r.drawCover(img, 0, 0, split, H, 0.5, 0.45, 0, 1);
+    else { fzMer_backdrop(r, 0, 0, split, H, P, null); fzMer_watermark(r, a, 64, 130, split - 64 - 150, H - 200); }
+    r.linearGradient(0, 0, split, H * 0.3, [[0, fzMer_rgba(P.deep2, 0.5)], [1, fzMer_rgba(P.deep2, 0)]], 'bottom');
+    fzMer_logoOnPhoto(r, a, pad, pad - 8, 46);
+    const tw = 250, M = fzMer_tagMeasure(r, v, tw);
+    const hx = split, hy = Math.max(pad + 70, (H - M.h) / 2 + tw * 0.13 - 6);
+    fzMer_string(r, split - 70, -4, hx, hy, P);
+    fzMer_tag(r, v, hx, hy, tw, 0.06, P);
+    const cx = split + tw / 2 + 56, cw = W - pad - cx;
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - pad - btnH;
+    const subH = mpBody(r, v.sub, 0, 0, cw, 23, P.ink, 5, '400', false);
+    const trL = v.trust ? r.wrap(String(v.trust), { family: 'Roboto', weight: '500', size: 19 }, cw) : [];
+    const blockH = subH + (trL.length ? 16 + trL.length * 19 * 1.4 : 0);
+    let y = Math.max(pad + 20, (fy - 30 - blockH) / 2 + 10);
+    mpBody(r, v.sub, cx, y, cw, 23, P.ink, 5); y += subH + 16;
+    if (trL.length) r.drawLines(trL, { family: 'Roboto', weight: '500', size: 19 }, cx, y, cw, { color: P.muted, lineHeight: 1.4 });
+    mpFooter(r, Object.assign({}, v, { url: '' }), cx, fy, cw, btnSize, P.ctaLight, P.muted, 'Get yours');
+}
+
+// ---- glossary --------------------------------------------------------------------------------------------
+// ===================== GLOSSARY — fresh directions, December 2026 =====================
+//   glossary.d  Dictionary Entry  light — a real dictionary entry: serif headword, how to say it, part
+//                                         of speech, numbered senses, a "use it in a sentence" line, and
+//                                         the page furniture (running head, thumb-index tab).
+//   glossary.e  The Flashcard     dark  — a study flashcard: the term on the front card, the meaning on
+//                                         a second card peeking out from behind it, slightly rotated.
+// Every colour comes from mpPal()/pSolid so another Brand Kit still renders legibly.
+
+// ---- shared ----------------------------------------------------------------------------------
+function fzGl_wrap(r, text, font, w) { return String(text || '').trim() ? r.wrap(String(text), font, w) : []; }
+// Run fn inside a card's own (rotated) frame: local origin = the card's top-left corner.
+function fzGl_inCard(r, c, fn) {
+    const ctx = r.ctx; ctx.save();
+    ctx.translate(c.cx, c.cy); ctx.rotate(c.deg * Math.PI / 180); ctx.translate(-c.w / 2, -c.h / 2);
+    try { fn(); } finally { ctx.restore(); }
+}
+function fzGl_cardFill(r, c, fill, shadow) {
+    fzGl_inCard(r, c, () => {
+        const ctx = r.ctx;
+        if (shadow) { ctx.shadowColor = 'rgba(0,0,0,' + shadow + ')'; ctx.shadowBlur = Math.round(c.w * 0.06); ctx.shadowOffsetY = Math.round(c.w * 0.025); }
+        r.fillRoundRect(0, 0, c.w, c.h, c.rad, fill);
+        ctx.shadowColor = 'transparent';
+    });
+}
+// The thumb-index tab: a solid tab sticking in from the right edge carrying the entry's letter.
+function fzGl_thumb(r, P, y, h, wTab) {
+    const W = r.w, s = pSolid(P.paper, P.plum, P.deep);
+    r.fillRoundRect(W - wTab, y, wTab, h, { tl: Math.round(wTab * 0.3), bl: Math.round(wTab * 0.3), tr: 0, br: 0 }, s.fill);
+    return s;
+}
+function fzGl_bg(r, P, rev) {
+    const W = r.w, H = r.h;
+    r.linearGradient(0, 0, W, H, [[0, P.deep2], [0.62, P.deep], [1, mpMix(P.deep, P.plum, 0.28)]], rev ? 'tr' : 'br');
+}
+function fzGl_letter(v) { const m = String(v.term || '').match(/[A-Za-z0-9]/); return m ? m[0].toUpperCase() : ''; }
+
+// ---- glossary.d — DICTIONARY ENTRY -------------------------------------------------------------
+// Measures the entry at scale s (1 = full size); returns every block's size plus the total height.
+function fzGl_dictMeasure(r, v, w, s, G, opt) {
+    const hz = Math.round(pT(40) * s * G);            // pronunciation line
+    const sz = Math.round(pT(37) * s * G);            // sense text
+    const ez = Math.round(pT(36) * s * G);            // example sentence
+    const lz = Math.round(pT(22) * Math.max(0.85, s)); // small label
+    const numW = Math.round(sz * 1.25);
+    const senses = [v.d1, v.d2].filter(t => String(t || '').trim()).slice(0, opt.senses);
+    const sf = { family: 'Newsreader', weight: '500', size: sz };
+    const sl = senses.map(t => fzGl_wrap(r, t, sf, w - numW).slice(0, 4));
+    const sensesH = sl.reduce((h, l, i) => h + l.length * sz * 1.36 + (i ? pV(24) : 0), 0);
+    const ef = { family: 'Newsreader', weight: '500', size: ez };
+    const barW = Math.max(5, Math.round(ez * 0.16)), exIn = barW + Math.round(ez * 0.8);
+    const ex = opt.example ? fzGl_wrap(r, '“' + String(v.example || '').trim() + '”', ef, w - exIn).slice(0, 4) : [];
+    const exH = ex.length ? lz + pV(18) + ex.length * ez * 1.38 : 0;
+    const gap = pV(30);
+    return { hz, sz, ez, lz, numW, sl, sensesH, ex, exH, barW, exIn, gap,
+        bodyH: hz * 1.2 + gap + sensesH + (ex.length ? gap * 2 + exH : 0) };
+}
+function fzGl_dictBody(r, v, P, x, y, w, m, ruleAfterPron) {
+    // pronunciation + part of speech on one line: "kash-floh   noun"
+    const pf = { family: 'Newsreader', weight: '500', size: m.hz };
+    const say = String(v.say || '').trim(), pos = String(v.pos || '').trim();
+    let px = x;
+    if (say) {
+        const t = '/ ' + say + ' /';
+        r.drawLines([t], pf, x, y, w, { color: P.muted });
+        px += r.textWidth(t, pf) + Math.round(m.hz * 0.9);
+    }
+    if (pos && px < x + w - 40) r.drawLines([pos], { family: 'Newsreader', weight: '700', size: m.hz }, px, y, x + w - px, { color: P.accLight });
+    y += m.hz * 1.2 + m.gap;
+    if (ruleAfterPron) { r.strokeLine(x, y - m.gap / 2, x + w, y - m.gap / 2, P.line, 2); }
+    // numbered senses, hanging indent
+    m.sl.forEach((lines, i) => {
+        if (i) y += pV(24);
+        r.drawLines([String(i + 1)], { family: 'Oswald', weight: '700', size: Math.round(m.sz * 0.92) }, x, y + m.sz * 0.08, m.numW, { color: P.accLight });
+        r.drawLines(lines, { family: 'Newsreader', weight: '500', size: m.sz }, x + m.numW, y, w - m.numW, { color: P.ink, lineHeight: 1.36 });
+        y += lines.length * m.sz * 1.36;
+    });
+    if (m.ex.length) {
+        y += m.gap;
+        r.strokeLine(x, y, x + w, y, P.line, 2);
+        y += m.gap;
+        mpEyebrow(r, v.exampleLabel || 'Use it in a sentence', x, y, w, P.muted, m.lz);
+        y += m.lz + pV(18);
+        const exH = m.ex.length * m.ez * 1.38;
+        r.fillRoundRect(x, y + m.ez * 0.12, m.barW, exH - m.ez * 0.3, m.barW / 2, pSolid(P.paper, P.plum, P.deep).fill);
+        r.drawLines(m.ex, { family: 'Newsreader', weight: '500', size: m.ez }, x + m.exIn, y, w - m.exIn, { color: P.ink, lineHeight: 1.38 });
+        y += exH;
+    }
+    return y;
+}
+function fzGl_dictFit(r, v, w, room, headH, G) {
+    const tries = [{ senses: 2, example: true }, { senses: 1, example: true }, { senses: 1, example: false }];
+    for (const opt of tries) {
+        for (let s = 1; s >= 0.66; s -= 0.04) {
+            const m = fzGl_dictMeasure(r, v, w, s, G, opt);
+            if (headH + m.bodyH <= room) return m;
+        }
+    }
+    return fzGl_dictMeasure(r, v, w, 0.74, G, { senses: 1, example: false });
+}
+FRESH['glossary.d'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzGl_dictWide(r, v, a, P);
+    r.fillBg(P.paper);
+    const pad = pPad(), iW = W - pad * 2, top = pTop(), G = mpGrow();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    mpLogo(r, a, true, pad, top - 6, 56);
+    // the running head: what the page is, a double rule, like the top of a dictionary page
+    let y = top + 56 + pV(46);
+    const eb = pT(23);
+    mpEyebrow(r, v.eyebrow, pad, y, iW * 0.62, P.muted, eb);
+    if (String(v.pill || '').trim()) mpEyebrow(r, v.pill, pad + iW * 0.4, y, iW * 0.6, P.accLight, eb, 'right');
+    y += eb + pV(16);
+    r.rect(pad, y, iW, 3, P.ink); r.rect(pad, y + 8, iW, 1.5, P.ink);
+    y += 10;
+    const top0 = y + pV(56), room = fy - pV(64) - top0;
+    // headword: serif, as written (dictionaries do not shout)
+    const hFont = { family: 'Newsreader', weight: '700' };
+    // the headword stays on ONE line when it can (a dictionary never breaks its headword); the body
+    // is fitted first at each headword size, and the headword only gives way if the body cannot fit
+    const oneLine = Math.floor(100 * iW * 0.95 / Math.max(1, r.textWidth(String(v.term || ''), Object.assign({ size: 100 }, hFont))));
+    const hMax = oneLine >= 72 ? Math.min(Math.round(pT(150) * G), oneLine) : Math.round(pT(110) * G);
+    // fit order: keep every sense and the example at a readable size; the headword gives way first
+    const nS = Math.max(1, [v.d1, v.d2].filter(t => String(t || '').trim()).length), hasEx = !!String(v.example || '').trim();
+    const opts = [{ senses: 2, example: true }, { senses: 1, example: true }, { senses: 2, example: false }, { senses: 1, example: false }];
+    let hf, headH, m, done = false;
+    // pass 1 keeps the headword the hero (>= 76% of its one-line size); pass 2 lets it shrink further
+    for (const hsl of [[1, 0.88, 0.76], [0.66, 0.58]]) for (const opt of opts) {
+        if (done) break;
+        for (let s = 1; s >= 0.78 && !done; s -= 0.04) {
+            for (const hs of hsl) {
+                hf = r.fitFontSize(String(v.term || ''), hFont, iW, pV(260), 1.0, { max: Math.max(48, Math.round(hMax * hs)), min: 48 });
+                headH = hf.totalH + pV(12);
+                m = fzGl_dictMeasure(r, v, iW, s, 1, opt);
+                if (headH + m.bodyH <= room) { done = true; break; }
+            }
+        }
+    }
+    void nS; void hasEx;
+    const stack = headH + m.bodyH;
+    y = top0 + Math.max(0, (room - stack) * 0.42);
+    // thumb-index tab at the right edge, level with the headword
+    const tabW = Math.round(pad * 0.6), tabH = Math.round(Math.max(hf.size * 1.05, pV(120)));
+    const ts = fzGl_thumb(r, P, y + (hf.size - tabH) / 2 + hf.size * 0.08, tabH, tabW);
+    r.as('headline', () => r.drawLines(hf.lines, Object.assign({ size: hf.size }, hFont), pad, y, iW, { color: P.ink, lineHeight: 1.0 }));
+    const lt = fzGl_letter(v), lz = Math.min(Math.round(tabW * 0.62), pT(40));
+    if (lt) r.drawLines([lt], { family: 'Oswald', weight: '700', size: lz }, W - tabW, y + hf.size * 0.08 + (hf.size - lz) / 2, tabW, { color: ts.on, align: 'center' });
+    y += headH;
+    fzGl_dictBody(r, v, P, pad, y, iW, m, true);
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaLight, P.muted, 'More terms, plain English');
+};
+function fzGl_dictWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 60, tabW = 40, iW = W - pad * 2;
+    r.fillBg(P.paper);
+    mpLogo(r, a, true, pad, 36, 42);
+    let y = 36 + 42 + 36;
+    mpEyebrow(r, v.eyebrow, pad, y, iW * 0.6, P.muted, 17);
+    if (String(v.pill || '').trim()) mpEyebrow(r, v.pill, pad + iW * 0.4, y, iW * 0.6, P.accLight, 17, 'right');
+    y += 17 + 12;
+    r.rect(pad, y, iW, 3, P.ink); r.rect(pad, y + 7, iW, 1.5, P.ink);
+    const bodyTop = y + 9 + 34;
+    const colW = Math.round(iW * 0.4), rx = pad + colW + 56, rw = W - pad - rx;
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - 40 - btnH;
+    // left: the headword, how to say it, the button
+    const hFont = { family: 'Newsreader', weight: '700' };
+    const hf = r.fitFontSize(String(v.term || ''), hFont, colW, fy - 36 - bodyTop - 56, 1.0, { max: 104, min: 44 });
+    const leftH = hf.totalH + 14 + 30;
+    let ly = bodyTop + Math.max(0, (fy - 30 - bodyTop - leftH) * 0.4);
+    const ts = fzGl_thumb(r, P, ly + (hf.size - Math.max(hf.size, 96)) / 2 + hf.size * 0.08, Math.max(hf.size, 96), tabW);
+    r.as('headline', () => r.drawLines(hf.lines, Object.assign({ size: hf.size }, hFont), pad, ly, colW, { color: P.ink, lineHeight: 1.0 }));
+    const lt = fzGl_letter(v);
+    if (lt) r.drawLines([lt], { family: 'Oswald', weight: '700', size: 26 }, W - tabW, ly + hf.size * 0.08 + (hf.size - 26) / 2, tabW, { color: ts.on, align: 'center' });
+    ly += hf.totalH + 14;
+    const pf = { family: 'Newsreader', weight: '500', size: 26 }, say = String(v.say || '').trim(), pos = String(v.pos || '').trim();
+    let px = pad;
+    if (say) { const t = '/ ' + say + ' /'; r.drawLines([t], pf, pad, ly, colW, { color: P.muted }); px += r.textWidth(t, pf) + 22; }
+    if (pos && px < pad + colW - 40) r.drawLines([pos], { family: 'Newsreader', weight: '700', size: 26 }, px, ly, pad + colW - px, { color: P.accLight });
+    mpButton(r, v.cta || 'More terms, plain English', pad, fy, btnSize, P.ctaLight, { maxW: colW });
+    // right: a hairline, then the senses and the example
+    r.strokeLine(pad + colW + 28, bodyTop, pad + colW + 28, H - 40, P.line, 2);
+    const PGsave = PG; PG = null;   // the wide body is laid out at fixed px, not story rhythm
+    try {
+    let m = null;
+    const tries = [{ senses: 2, example: true }, { senses: 1, example: true }, { senses: 1, example: false }];
+    const roomR = H - 40 - 30 - bodyTop;
+    outer: for (const opt of tries) for (let s = 0.66; s >= 0.5; s -= 0.02) { m = fzGl_dictMeasure(r, v, rw, s, 1, opt); if (m.bodyH - m.hz * 1.2 - m.gap <= roomR) break outer; }
+    let ry = bodyTop + Math.max(0, (roomR - (m.bodyH - m.hz * 1.2 - m.gap)) * 0.35);
+    // body without the pronunciation line (it lives in the left column here)
+    fzGl_dictBody(r, Object.assign({}, v, { say: '', pos: '' }), P, rx, ry - m.hz * 1.2 - m.gap, rw, m, false);
+    } finally { PG = PGsave; }
+    if (String(v.url || '').trim()) r.drawLines([String(v.url)], { family: 'Roboto', weight: '500', size: 18 }, rx, H - 40 - 18, rw, { color: P.muted, align: 'right' });
+}
+
+// ---- glossary.e — THE FLASHCARD ---------------------------------------------------------------
+function fzGl_backMeasure(r, v, w, dz, lz, cp) {
+    const lines = fzGl_wrap(r, v.definition, { family: 'Roboto', weight: '500', size: dz }, w - cp * 2).slice(0, 6);
+    return { lines, h: cp + lz + Math.round(dz * 0.7) + lines.length * dz * 1.4 + cp };
+}
+function fzGl_frontText(r, v, P, c, hf, cp, lz, hz, hintOn) {
+    fzGl_inCard(r, c, () => {
+        mpEyebrow(r, v.frontLabel || 'Term', cp, cp, c.w - cp * 2, P.muted, lz);
+        // a small card number top-right of the card, like a study deck
+        if (String(v.cardNo || '').trim()) mpEyebrow(r, v.cardNo, cp, cp, c.w - cp * 2, P.muted, lz, 'right');
+        const ty = cp + lz + (c.h - cp * 2 - lz - hz * 1.6 - hf.totalH) / 2;
+        mpTrack(r, 1, () => r.as('headline', () => r.drawLines(hf.lines, { family: 'Oswald', weight: '700', size: hf.size }, cp, ty, c.w - cp * 2, { color: P.ink, lineHeight: 1.02, align: 'center' })));
+        // the hint: a turn-over arrow + "Turn over for the meaning"
+        if (hintOn) {
+            const t = String(v.hint || 'Turn over for the meaning'), f = { family: 'Roboto', weight: '500', size: hz };
+            const tw = Math.min(r.textWidth(t, f), c.w - cp * 2 - hz * 1.6), ic = Math.round(hz * 1.2);
+            const x0 = (c.w - tw - ic - hz * 0.5) / 2, yy = c.h - cp - hz * 1.15;
+            r.drawIconPath('M3 12a9 9 0 0 1 15.5-6.2M21 4v5h-5M21 12a9 9 0 0 1-15.5 6.2M3 20v-5h5', x0, yy - hz * 0.1, ic, P.accLight, 2.2);
+            r.drawLines([t], f, x0 + ic + hz * 0.5, yy, tw + 4, { color: P.accLight });
+        }
+    });
+}
+function fzGl_backText(r, v, P, c, back, cp, lz, dz, on, onSub, offY) {
+    fzGl_inCard(r, c, () => {
+        let y = offY + cp;
+        mpEyebrow(r, v.backLabel || 'Meaning', cp, y, c.w - cp * 2, onSub, lz);
+        y += lz + Math.round(dz * 0.7);
+        r.drawLines(back.lines, { family: 'Roboto', weight: '500', size: dz }, cp, y, c.w - cp * 2, { color: on, lineHeight: 1.4 });
+    });
+}
+FRESH['glossary.e'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzGl_flashWide(r, v, a, P);
+    fzGl_bg(r, P);
+    const pad = pPad(), iW = W - pad * 2, top = pTop(), G = mpGrow();
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    mpLogo(r, a, false, pad, top - 6, 56);
+    let y = top + 56 + pV(48);
+    const eb = pT(24);
+    mpEyebrow(r, v.eyebrow, pad, y, iW, P.accDark, eb);
+    y += eb + pV(58);
+    const area = fy - pV(70) - y;
+    // the two cards: the back one (meaning) sits lower and to the right, the front (term) over its top
+    const cw = Math.round(iW * 0.9), cp = Math.round(pT(50)), lz = pT(22), hz = Math.round(pT(28) * G);
+    const backFill = pSolid(P.deep, P.plum, P.paper).fill;
+    const on = pInk(backFill) === PC.white ? '#ffffff' : P.ink;
+    const onSub = mpReadable(mpMix(on, backFill, 0.25), backFill, 4.5);
+    let dz = Math.round(pT(36) * G), back;
+    const hide = pV(96);                                   // how much of the back card the front one covers
+    for (;;) {
+        back = fzGl_backMeasure(r, v, cw, dz, lz, cp);
+        if (back.h + hide <= area * 0.56 || dz <= 24) break;
+        dz -= 2;
+    }
+    const backH = back.h + hide + pV(16);
+    let frontH = Math.min(area - backH + hide, Math.round(cw * 0.78));
+    const group = frontH + backH - hide;
+    const gy = y + Math.max(0, (area - group) / 2);
+    const front = { cx: pad + cw / 2, cy: gy + frontH / 2, w: cw, h: frontH, deg: -2.5, rad: 26 };
+    const backC = { cx: pad + iW - cw / 2, cy: gy + frontH - hide + backH / 2, w: cw, h: backH, deg: 2.2, rad: 26 };
+    const ghost = { cx: front.cx + 6, cy: front.cy + 14, w: cw, h: frontH, deg: -6, rad: 26 };
+    fzGl_cardFill(r, ghost, mpMix(P.deep, '#ffffff', 0.14), 0.25);
+    fzGl_cardFill(r, backC, backFill, 0.3);
+    fzGl_cardFill(r, front, '#ffffff', 0.35);
+    // the term, as large as the front card allows
+    const tw = cw - cp * 2;
+    const hf = mpHeadMeasure(r, v.term, tw, frontH - cp * 2 - lz - hz * 1.6 - pV(40), Math.round(pT(130) * G), 44, 1.02);
+    fzGl_frontText(r, v, Object.assign({}, P, { muted: mpReadable(P.muted, '#ffffff', 4.5), accLight: mpReadable(P.accLight, '#ffffff', 4.5) }), front, hf, cp, lz, hz, true);
+    fzGl_backText(r, v, P, backC, back, cp, lz, dz, on, onSub, hide + pV(16));
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaDark, P.onDarkSub, 'See the full glossary');
+};
+function fzGl_flashWide(r, v, a, P) {
+    const W = r.w, H = r.h, pad = 60;
+    fzGl_bg(r, P);
+    mpLogo(r, a, false, pad, 36, 42);
+    mpEyebrow(r, v.eyebrow, pad + 230, 36 + 12, W - pad * 2 - 230, P.accDark, 18, 'left');
+    const btnSize = 22, btnH = Math.round(btnSize * 2.35), fy = H - 36 - btnH;
+    const top = 36 + 42 + 44, bot = fy - 48, ch = bot - top;
+    const fw = 470, bw = 600, overlap = 70;
+    const fx = pad + 6, bx = W - pad - bw - 6;
+    const front = { cx: fx + fw / 2, cy: top + ch / 2, w: fw, h: ch, deg: -2.5, rad: 22 };
+    const backC = { cx: bx + bw / 2, cy: top + ch / 2 + 6, w: bw, h: ch - 20, deg: 2, rad: 22 };
+    const ghost = { cx: front.cx + 4, cy: front.cy + 10, w: fw, h: ch, deg: -6, rad: 22 };
+    const backFill = pSolid(P.deep, P.plum, P.paper).fill;
+    const on = pInk(backFill) === PC.white ? '#ffffff' : P.ink;
+    const onSub = mpReadable(mpMix(on, backFill, 0.25), backFill, 4.5);
+    fzGl_cardFill(r, ghost, mpMix(P.deep, '#ffffff', 0.14), 0.25);
+    fzGl_cardFill(r, backC, backFill, 0.3);
+    fzGl_cardFill(r, front, '#ffffff', 0.35);
+    const cp = 34, lz = 16, hz = 19;
+    const hf = mpHeadMeasure(r, v.term, fw - cp * 2, ch - cp * 2 - lz - hz * 1.6 - 30, 84, 34, 1.02);
+    fzGl_frontText(r, v, Object.assign({}, P, { muted: mpReadable(P.muted, '#ffffff', 4.5), accLight: mpReadable(P.accLight, '#ffffff', 4.5) }), front, hf, cp, lz, hz, true);
+    // the back card's text starts to the right of where the front card covers it
+    const hideX = fx + fw - bx + 34;
+    const inner = bw - hideX - cp;
+    let dz = 26, lines;
+    for (;;) { lines = fzGl_wrap(r, v.definition, { family: 'Roboto', weight: '500', size: dz }, inner); if (lz + dz * 0.7 + lines.length * dz * 1.4 <= backC.h - cp * 2 || dz <= 16) break; dz -= 1; }
+    fzGl_inCard(r, backC, () => {
+        const bh = lz + Math.round(dz * 0.7) + lines.length * dz * 1.4;
+        let y = (backC.h - bh) / 2;
+        mpEyebrow(r, v.backLabel || 'Meaning', hideX, y, inner, onSub, lz); y += lz + Math.round(dz * 0.7);
+        r.drawLines(lines, { family: 'Roboto', weight: '500', size: dz }, hideX, y, inner, { color: on, lineHeight: 1.4 });
+    });
+    mpFooter(r, v, pad, fy, W - pad * 2, btnSize, P.ctaDark, P.onDarkSub, 'More terms, plain English');
+}
+
+// ---- webinar ---------------------------------------------------------------------------------------------
+// ===================== WEBINARS & EVENTS — fresh directions, December 2026 =====================
+//   webinar.g  The Ticket       dark  — an event ticket: the session on the main part, a perforated
+//                                       tear-off stub carrying the date, time and place, a barcode.
+//   webinar.h  The Live Poster  light — a bold poster: a big LIVE badge, the session title huge, and a
+//                                       solid band underneath with who and when, and the one button.
+// Every colour comes from mpPal()/pSolid so another Brand Kit still renders legibly.
+
+function fzWb_hash(s) { let h = 2166136261; for (const ch of String(s || 'x')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+// The ticket outline: a rounded rectangle with two half-circle notches where the stub tears off.
+// vertical = false: the tear line runs across (notches on the left/right edges at y = perf).
+// vertical = true:  the tear line runs down (notches on the top/bottom edges at x = perf).
+function fzWb_ticketPath(ctx, x, y, w, h, rad, perf, nr, vertical) {
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    if (vertical) { ctx.lineTo(perf - nr, y); ctx.arc(perf, y, nr, Math.PI, 0, true); }
+    ctx.lineTo(x + w - rad, y); ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    if (!vertical) { ctx.lineTo(x + w, perf - nr); ctx.arc(x + w, perf, nr, -Math.PI / 2, Math.PI / 2, true); }
+    ctx.lineTo(x + w, y + h - rad); ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    if (vertical) { ctx.lineTo(perf + nr, y + h); ctx.arc(perf, y + h, nr, 0, Math.PI, true); }
+    ctx.lineTo(x + rad, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    if (!vertical) { ctx.lineTo(x, perf + nr); ctx.arc(x, perf, nr, Math.PI / 2, -Math.PI / 2, true); }
+    ctx.lineTo(x, y + rad); ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+}
+// Draw the ticket: body, tinted stub, dashed tear line. Returns nothing; traced as one fill + the stub.
+function fzWb_ticket(r, T, P) {
+    const ctx = r.ctx;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.38)'; ctx.shadowBlur = 48; ctx.shadowOffsetY = 22;
+    fzWb_ticketPath(ctx, T.x, T.y, T.w, T.h, T.rad, T.perf, T.nr, T.vertical);
+    ctx.fillStyle = T.paper; ctx.fill();
+    ctx.restore();
+    r._tr('fill', { x: T.x, y: T.y, w: T.w, h: T.h, color: T.paper });
+    // the stub: a slightly deeper paper, clipped to the ticket outline
+    ctx.save();
+    fzWb_ticketPath(ctx, T.x, T.y, T.w, T.h, T.rad, T.perf, T.nr, T.vertical); ctx.clip();
+    if (T.vertical) r.rect(T.perf, T.y, T.x + T.w - T.perf, T.h, T.stub);
+    else r.rect(T.x, T.perf, T.w, T.y + T.h - T.perf, T.stub);
+    ctx.restore();
+    // the tear line
+    ctx.save();
+    ctx.strokeStyle = T.dash; ctx.lineWidth = 3; ctx.setLineDash([12, 10]); ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (T.vertical) { ctx.moveTo(T.perf, T.y + T.nr + 10); ctx.lineTo(T.perf, T.y + T.h - T.nr - 10); }
+    else { ctx.moveTo(T.x + T.nr + 10, T.perf); ctx.lineTo(T.x + T.w - T.nr - 10, T.perf); }
+    ctx.stroke(); ctx.restore();
+    void P;
+}
+// A barcode: deterministic bars from the session title, so the same session always prints the same code.
+function fzWb_barcode(r, x, y, w, h, color, seed) {
+    const ctx = r.ctx; let s = fzWb_hash(seed), xx = x;
+    ctx.save(); ctx.fillStyle = color;
+    while (xx < x + w) {
+        s = (Math.imul(s, 1103515245) + 12345) >>> 0;
+        const bw = 2 + ((s >>> 8) % 4) * 2, gap = 3 + ((s >>> 16) % 3) * 2;
+        if (xx + bw > x + w) break;
+        ctx.fillRect(xx, y, bw, h);
+        xx += bw + gap;
+    }
+    ctx.restore();
+}
+// A label over a value (the stub's DATE / TIME / WHERE cells).
+function fzWb_cell(r, label, value, x, y, w, lz, vz, P, draw) {
+    const vf = { family: 'Oswald', weight: '700', size: vz };
+    const lines = String(value || '').trim() ? r.wrap(String(value).toUpperCase(), vf, w).slice(0, 2) : [];
+    if (draw !== false && lines.length) {
+        mpEyebrow(r, label, x, y, w, P.muted, lz);
+        r.drawLines(lines, vf, x, y + lz + Math.round(vz * 0.35), w, { color: P.ink, lineHeight: 1.08 });
+    }
+    return lines.length ? lz + Math.round(vz * 0.35) + lines.length * vz * 1.08 : 0;
+}
+function fzWb_tpal(P) {
+    const paper = '#ffffff';
+    const stub = mpMix(paper, P.deep, 0.06);
+    return Object.assign({}, P, {
+        paper, stub,
+        ink: mpReadable(P.ink, stub, 7),
+        muted: mpReadable(P.muted, stub, 4.5),
+        accLight: mpReadable(P.accLight, stub, 4.5),
+        dash: mpMix(paper, P.deep, 0.28)
+    });
+}
+
+// ---- webinar.g — THE TICKET -------------------------------------------------------------------
+FRESH['webinar.g'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzWb_ticketWide(r, v, a, P);
+    mpHero(r, P, { x: W, y: H });
+    const pad = pPad(), iW = W - pad * 2, top = pTop(), G = mpGrow(), TP = fzWb_tpal(P);
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35), fy = H - pad - pSafeB() - btnH;
+    mpLogo(r, a, false, pad, top - 6, 56);
+    const ty = top + 56 + pV(50), tb = fy - pV(52);
+    const ip = Math.round(pT(50)), inW = iW - ip * 2;
+    // stub: three cells across, then the barcode
+    const lz = pT(20), vz0 = Math.round(pT(38) * G);
+    // the cells sit on one line, each as wide as its value, the spare width shared out as gaps
+    const cells = [[v.dateLabel || 'Date', v.date], [v.timeLabel || 'Time', v.time], [v.formatLabel || 'Where', v.format]].filter(c => String(c[1] || '').trim());
+    const minGap = Math.round(pT(40));
+    let vz = vz0, widths = [];
+    for (;;) {
+        widths = cells.map(c => Math.ceil(Math.max(r.textWidth(String(c[1]).toUpperCase(), { family: 'Oswald', weight: '700', size: vz }), mpTrack(r, Math.round(lz * 0.14), () => r.textWidth(String(c[0]).toUpperCase(), { family: 'Oswald', weight: '500', size: lz })))) + 2);
+        if (widths.reduce((s2, w2) => s2 + w2, 0) + minGap * (cells.length - 1) <= inW || vz <= 22) break;
+        vz -= 2;
+    }
+    const cgap = cells.length > 1 ? Math.max(minGap, (inW - widths.reduce((s2, w2) => s2 + w2, 0)) / (cells.length - 1)) : 0;
+    const cellH = Math.max(0, ...cells.map((c, i) => fzWb_cell(r, c[0], c[1], 0, 0, widths[i] + 4, lz, vz, TP, false)));
+    const barH = pV(44), sp = Math.round(ip * 0.8);
+    const stubH = sp + cellH + pV(26) + barH + sp;
+    const perf = tb - stubH;
+    // main part: pill + ADMIT ONE, the title, the speaker
+    const pz = pT(22), pillH = Math.round(pz * 2.1);
+    const nz = Math.round(pT(34) * G), rz = Math.round(pT(28) * G);
+    const spk = String(v.speaker || '').trim(), role = String(v.role || '').trim();
+    const spkH = spk ? lz + pV(12) + nz * 1.2 + (role ? rz * 1.35 : 0) : 0;
+    const mainTop = ty + ip, mainBot = perf - Math.round(ip * 0.85);
+    const headRoom = mainBot - mainTop - pillH - pV(34) - (spkH ? spkH + pV(56) : 0);
+    const hf = mpHeadMeasure(r, v.head, inW, Math.max(pV(120), headRoom), Math.round(pT(96) * G), 40, 1.0);
+    const T = { x: pad, y: ty, w: iW, h: tb - ty, rad: 26, perf, nr: Math.round(pT(26)), vertical: false, paper: TP.paper, stub: TP.stub, dash: TP.dash };
+    fzWb_ticket(r, T, P);
+    let y = mainTop;
+    mpPill(r, v.pill, pad + ip, y, pz, pSolid(TP.paper, P.plum, P.deep).fill, pInk(pSolid(TP.paper, P.plum, P.deep).fill));
+    mpEyebrow(r, v.admit, pad + ip, y + (pillH - pz) / 2, inW, TP.muted, pz, 'right');
+    // the title sits in the middle of what the pill and speaker leave
+    const midTop = y + pillH + pV(34), midBot = mainBot - (spkH ? spkH + pV(56) : 0);
+    y = midTop + Math.max(0, (midBot - midTop - hf.totalH) * 0.45);
+    mpHead(r, v.head, pad + ip, y, inW, hf.totalH + 2, TP.ink, hf.size, hf.size, 1.0);
+    if (spkH) {
+        let sy = mainBot - spkH;
+        r.strokeLine(pad + ip, sy - pV(26), pad + ip + inW, sy - pV(26), mpMix(TP.paper, P.deep, 0.12), 2);
+        mpEyebrow(r, v.withLabel || 'With', pad + ip, sy, inW, TP.accLight, lz); sy += lz + pV(12);
+        r.drawLines([spk], { family: 'Roboto', weight: '700', size: nz }, pad + ip, sy, inW, { color: TP.ink }); sy += nz * 1.2;
+        if (role) r.drawLines([role], { family: 'Roboto', weight: '400', size: rz }, pad + ip, sy, inW, { color: TP.muted });
+    }
+    // the stub
+    let cx = pad + ip;
+    const cy = perf + sp;
+    cells.forEach((c, i) => { fzWb_cell(r, c[0], c[1], cx, cy, widths[i] + 4, lz, vz, TP); cx += widths[i] + cgap; });
+    fzWb_barcode(r, pad + ip, cy + cellH + pV(26), inW, barH, TP.ink, v.head);
+    mpFooter(r, v, pad, fy, iW, btnSize, P.ctaDark, P.onDarkSub, 'Register free');
+};
+function fzWb_ticketWide(r, v, a, P) {
+    const W = r.w, H = r.h, TP = fzWb_tpal(P);
+    mpHero(r, P, { x: W, y: H });
+    const m = 34, stubW = 340, ip = 40;
+    const T = { x: m, y: m + 10, w: W - m * 2, h: H - m * 2 - 10, rad: 22, perf: W - m - stubW, nr: 22, vertical: true, paper: TP.paper, stub: TP.stub, dash: TP.dash };
+    fzWb_ticket(r, T, P);
+    // main part
+    const mx = T.x + ip, mw = T.perf - ip - mx, top = T.y + ip, bot = T.y + T.h - ip;
+    mpLogo(r, a, true, mx, top, 40);
+    let y = top + 40 + 30;
+    const pf = pSolid(TP.paper, P.plum, P.deep).fill;
+    const p = mpPill(r, v.pill, mx, y, 17, pf, pInk(pf));
+    mpEyebrow(r, v.admit, mx + p.w + 18, y + (p.h - 17) / 2, mw - p.w - 18, TP.muted, 17);
+    y += p.h + 22;
+    const spk = String(v.speaker || '').trim(), role = String(v.role || '').trim();
+    const spkH = spk ? 16 + 8 + 26 * 1.2 + (role ? 21 * 1.35 : 0) : 0;
+    const hf = mpHead(r, v.head, mx, y, mw, Math.max(80, bot - y - spkH - 28), TP.ink, 64, 30, 1.04);
+    void hf;
+    if (spk) {
+        let sy = bot - spkH;
+        mpEyebrow(r, v.withLabel || 'With', mx, sy, mw, TP.accLight, 16); sy += 16 + 8;
+        r.drawLines([spk], { family: 'Roboto', weight: '700', size: 26 }, mx, sy, mw, { color: TP.ink }); sy += 26 * 1.2;
+        if (role) r.drawLines([role], { family: 'Roboto', weight: '400', size: 21 }, mx, sy, mw * 0.62, { color: TP.muted });
+    }
+    if (String(v.url || '').trim()) r.drawLines([String(v.url)], { family: 'Roboto', weight: '500', size: 18 }, mx, bot - 18, mw, { color: TP.muted, align: 'right' });
+    // the stub: date, time, where stacked; the button at the foot
+    const sx = T.perf + 34, sw = T.x + T.w - 34 - sx;
+    const btnSize = 20, btnH = Math.round(btnSize * 2.35);
+    let sy = top + 16;
+    [[v.dateLabel || 'Date', v.date], [v.timeLabel || 'Time', v.time], [v.formatLabel || 'Where', v.format]].forEach(c => {
+        if (!String(c[1] || '').trim()) return;
+        sy += fzWb_cell(r, c[0], c[1], sx, sy, sw, 15, 30, TP) + 20;
+    });
+    const by = bot - btnH;
+    fzWb_barcode(r, sx, Math.max(sy + 4, by - 22 - 34), sw, 34, TP.ink, v.head);
+    mpButton(r, v.cta || 'Register free', sx, by, btnSize, P.ctaLight, { maxW: sw });
+}
+
+// ---- webinar.h — THE LIVE POSTER --------------------------------------------------------------
+// The LIVE badge: a solid pill with a white dot inside a soft ring, then the word.
+function fzWb_live(r, text, x, y, h, fill) {
+    const t = String(text || 'Live').toUpperCase(), on = pInk(fill) === PC.white ? '#ffffff' : PC.ink;
+    const fz = Math.round(h * 0.5), f = { family: 'Oswald', weight: '700', size: fz };
+    const dot = Math.round(h * 0.2), padX = Math.round(h * 0.42);
+    const tw = mpTrack(r, Math.round(fz * 0.12), () => r.textWidth(t, f));
+    const w = padX + dot * 2 + Math.round(h * 0.3) + tw + padX;
+    r.fillRoundRect(x, y, w, h, h / 2, fill);
+    const ctx = r.ctx, cx = x + padX + dot, cy = y + h / 2;
+    ctx.save();
+    ctx.strokeStyle = pRgba(on, 0.38); ctx.lineWidth = Math.max(2, h * 0.05);
+    ctx.beginPath(); ctx.arc(cx, cy, dot * 1.6, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = on; ctx.beginPath(); ctx.arc(cx, cy, dot * 0.85, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    mpTrack(r, Math.round(fz * 0.12), () => r.drawLines([t], f, cx + dot * 1.6 + Math.round(h * 0.22), y + (h - fz) / 2 + 1, tw + 4, { color: on }));
+    return { w, h };
+}
+// WITH / WHEN columns on the band. Returns the height used.
+function fzWb_info(r, v, x, y, w, lz, nz, sz, cols, colors, draw) {
+    const spk = String(v.speaker || '').trim(), role = String(v.role || '').trim();
+    const when = String(v.date || '').trim(), tf = [v.time, v.format].filter(t => String(t || '').trim()).join('  ·  ');
+    const blocks = [];
+    if (spk) blocks.push([v.withLabel || 'With', spk, role]);
+    if (when || tf) blocks.push([v.whenLabel || 'When', when || tf, when ? tf : '']);
+    const gap = Math.round(w * 0.06), cw = cols ? (w - gap * (blocks.length - 1)) / Math.max(1, blocks.length) : w;
+    let maxH = 0, yy = y;
+    blocks.forEach((b, i) => {
+        const bx = cols ? x + i * (cw + gap) : x, by = cols ? y : yy;
+        const nl = r.wrap(String(b[1]), { family: 'Roboto', weight: '700', size: nz }, cw).slice(0, 2);
+        const sl = b[2] ? r.wrap(String(b[2]), { family: 'Roboto', weight: '400', size: sz }, cw).slice(0, 2) : [];
+        const h = lz + Math.round(nz * 0.45) + nl.length * nz * 1.22 + (sl.length ? Math.round(sz * 0.2) + sl.length * sz * 1.35 : 0);
+        if (draw !== false) {
+            mpEyebrow(r, b[0], bx, by, cw, colors.label, lz);
+            let ty = by + lz + Math.round(nz * 0.45);
+            r.drawLines(nl, { family: 'Roboto', weight: '700', size: nz }, bx, ty, cw, { color: colors.name, lineHeight: 1.22 }); ty += nl.length * nz * 1.22 + Math.round(sz * 0.2);
+            if (sl.length) r.drawLines(sl, { family: 'Roboto', weight: '400', size: sz }, bx, ty, cw, { color: colors.sub, lineHeight: 1.35 });
+        }
+        maxH = cols ? Math.max(maxH, h) : (yy - y) + h;
+        yy += h + Math.round(nz * 1.1);
+    });
+    return maxH;
+}
+function fzWb_band(P) {
+    const band = P.deep;
+    return {
+        band,
+        label: mpReadable(mpMix('#ffffff', P.plum, 0.35), band, 4.5),
+        name: '#ffffff',
+        sub: mpReadable(mpMix('#ffffff', band, 0.3), band, 4.5),
+        cta: pSolid(band, P.plum, P.paper),
+        url: mpReadable(mpMix('#ffffff', band, 0.35), band, 4.5)
+    };
+}
+FRESH['webinar.h'] = function (r, v, a) {
+    const P = mpPal(), W = r.w, H = r.h;
+    if (W > H * 1.2) return fzWb_posterWide(r, v, a, P);
+    r.fillBg(P.paper);
+    const pad = pPad(), iW = W - pad * 2, top = pTop(), G = mpGrow(), B = fzWb_band(P);
+    // the band at the foot: who and when, then the button
+    const lz = pT(22), nz = Math.round(pT(36) * G), sz = Math.round(pT(28) * G);
+    const btnSize = pT(30), btnH = Math.round(btnSize * 2.35);
+    const infoH = fzWb_info(r, v, pad, 0, iW, lz, nz, sz, true, B, false);
+    const bp = pV(58);
+    const bandH = bp + infoH + pV(48) + btnH + bp + pSafeB();
+    const bandY = H - bandH;
+    mpLogo(r, a, true, pad, top - 6, 56);
+    let y = top + 56 + pV(60);
+    const liveFill = pSolid(P.paper, P.plum, P.deep).fill;
+    const bh = pT(74);
+    const room = bandY - pV(64) - y;
+    const hf = mpHeadMeasure(r, v.head, iW, Math.max(pV(160), room - bh - pV(48) - pV(14) - pV(44)), Math.round(pT(150) * G), 56, 1.0);
+    const stack = bh + pV(48) + hf.totalH + pV(44) + pV(14);
+    y += Math.max(0, (room - stack) * 0.5);
+    const lb = fzWb_live(r, v.live, pad, y, bh, liveFill);
+    if (String(v.pill || '').trim()) mpEyebrow(r, v.pill, pad + lb.w + pT(26), y + (bh - pT(26)) / 2, iW - lb.w - pT(26), P.muted, pT(26));
+    y += bh + pV(48);
+    mpHead(r, v.head, pad, y, iW, hf.totalH + 2, P.ink, hf.size, hf.size, 1.0);
+    y += hf.totalH + pV(44);
+    r.rect(pad, y, pV(140), pV(14), liveFill);
+    // band
+    r.rect(0, bandY, W, bandH, B.band);
+    let by = bandY + bp;
+    fzWb_info(r, v, pad, by, iW, lz, nz, sz, true, B);
+    by += infoH + pV(48);
+    mpFooter(r, v, pad, by, iW, btnSize, B.cta.fill === P.paper ? { fill: P.paper, on: P.ink } : { fill: B.cta.fill, on: B.cta.on }, B.url, 'Save your seat');
+};
+function fzWb_posterWide(r, v, a, P) {
+    const W = r.w, H = r.h, B = fzWb_band(P), pad = 56;
+    r.fillBg(P.paper);
+    const panelW = 420, px = W - panelW;
+    r.rect(px, 0, panelW, H, B.band);
+    const colW = px - pad * 2;
+    mpLogo(r, a, true, pad, 40, 42);
+    let y = 40 + 42 + 40;
+    const liveFill = pSolid(P.paper, P.plum, P.deep).fill;
+    const lb = fzWb_live(r, v.live, pad, y, 54, liveFill);
+    if (String(v.pill || '').trim()) mpEyebrow(r, v.pill, pad + lb.w + 20, y + (54 - 19) / 2, colW - lb.w - 20, P.muted, 19);
+    y += 54 + 30;
+    const hf = mpHead(r, v.head, pad, y, colW, H - 44 - 12 - 24 - y, P.ink, 80, 32, 1.0);
+    y += hf.totalH + 24;
+    r.rect(pad, y, 100, 12, liveFill);
+    // the panel: who, when, the button
+    const ix = px + 44, iw = panelW - 88, btnSize = 22, btnH = Math.round(btnSize * 2.35);
+    const infoH = fzWb_info(r, v, ix, 0, iw, 15, 26, 20, false, B, false);
+    const urlOn = String(v.url || '').trim();
+    const total = infoH + 34 + btnH + (urlOn ? 22 + 18 : 0);
+    let iy = Math.max(70, (H - total) / 2 + 8);
+    fzWb_info(r, v, ix, iy, iw, 15, 26, 20, false, B);
+    iy += infoH + 34;
+    mpButton(r, v.cta || 'Save your seat', ix, iy, btnSize, B.cta.fill === P.paper ? { fill: P.paper, on: P.ink } : { fill: B.cta.fill, on: B.cta.on }, { maxW: iw });
+    if (urlOn) r.drawLines([String(v.url)], { family: 'Roboto', weight: '500', size: 18 }, ix, iy + btnH + 22, iw, { color: B.url });
+}
+
 // ============ G. MESSAGE HANDLER ============
 // ============ PREMIUM CONTENT-TYPE RENDERER (canvas engine; 1080x1080) ============
 // Renders the same designs shown in the preview, natively on canvas → clean PNG export (no taint).
@@ -1836,6 +5598,7 @@ function drawPremium(r, type, dir, v, assets) {
     r.ctx.textBaseline = 'top';
     v = v || {}; assets = assets || {};
     pGeom(r.w, r.h);                                  // set the vertical rhythm for this canvas
+    if (FRESH[type + '.' + dir]) return FRESH[type + '.' + dir](r, v, assets);   // the December 2026 designs (section F3)
     if (self.R26_DRAW && self.R26_DRAW(r, type, dir, v, assets)) return;   // gated 2026 families (installR26)
     if (type === 'funding')   return drawFunding(r, dir, v, assets);
     if (type === 'solutions') return drawSolutions(r, dir, v, assets);
@@ -3790,6 +7553,7 @@ function drawLandscape(r, type, dir, v, a) {
     // CI never caught it because the suite renders square -> portrait -> landscape -> story, and
     // the only order that breaks it is story -> landscape, which the fixture never produced.
     pGeom(W, H);
+    if (FRESH[type + '.' + dir]) return FRESH[type + '.' + dir](r, v || {}, a || {});   // December 2026 designs lay out their own landscape (F3)
     if (self.R26_DRAW && self.R26_DRAW(r, type, dir, v || {}, a || {})) return;   // gated 2026 families (installR26)
     if (type === 'contributor') return drawContributor(r, dir, v || {}, a || {});   // lays out its own landscape (writer panel)
     if ((type === 'providers' && (dir === 'a' || dir === 'd')) || (type === 'findpros' && (dir === 'c' || dir === 'd')))

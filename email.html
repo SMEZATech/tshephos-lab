@@ -303,6 +303,16 @@ Keep it warm and practical."></textarea>
         </select>
         <button type="button" class="addlink" id="loadStarter" style="margin-top:8px; display:none;">⬇ Load starter layout</button>
         <span class="opt" id="starterHint" style="display:none; margin-left:8px;">— drops the full ready-made design into the editor to tweak</span>
+        <!-- CHRISTMAS 2026: shown only while the season is on (volt-auth.js voltFestiveOn; Volt only, ends by
+             itself after 6 January). Adds bunting under the header and a greeting card above the footer. -->
+        <div id="xmasField" style="display:none; margin-top:12px;">
+          <label class="lbl">🎄 Christmas touch <span class="opt">— bunting under the header and a greeting card above the footer, until 6 January</span></label>
+          <select id="xmasTag">
+            <option value="Season’s Greetings">Season’s Greetings</option>
+            <option value="Merry Christmas">Merry Christmas</option>
+            <option value="">Off for this email</option>
+          </select>
+        </div>
         <!-- SMESA 2026 (gated). Filled and shown only when /api/rebrand answered 200 for this account
              and a 2026 template is selected; see the "SMESA 2026 PREVIEW" block in the script. -->
         <div id="r26Panel" style="display:none; margin-top:14px; padding:14px; border:1px solid rgba(255,153,0,.35); border-radius:12px;">
@@ -1382,6 +1392,53 @@ function currentContent(bodyHtml){
 // section. Collapse every Oswald/Roboto declaration onto ONE chain so the degradation is identical
 // everywhere. Any other named face (a deliberate monospace, say) is left alone.
 
+// ---- CHRISTMAS 2026: the two blocks added around every template while the season is on ----------
+// Pure inline styles and tables (no <style>, no CSS triangles: Outlook paints "transparent" borders black),
+// so it survives every mail client. Colours match the Studio trim (studio-engine.js XM).
+var XMAS_EMAIL = (function () {
+  var C = { red: '#C8102E', gold: '#E9B949', green: '#0B6E3F', navy: '#0a2c3d', cream: '#FFF6DF' };
+  function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  // Bunting: a gold string with rounded pennants hanging off it, and the gift-tag pill on the right.
+  function strip(tag) {
+    var cols = [C.red, C.gold, C.green, C.navy], n = 14, cells = '';
+    for (var i = 0; i < n; i++) {
+      var star = (i % 5 === 2);
+      cells += '<td align="center" valign="top" width="' + Math.floor(100 / n) + '%" style="padding: 0; font-size: 0; line-height: 0;">' +
+        (star
+          ? '<span style="display: inline-block; font-family: Arial, sans-serif; font-size: 14px; line-height: 14px; color: ' + C.gold + ';">&#9733;</span>'
+          : '<div style="width: 18px; height: 22px; margin: 0 auto; background-color: ' + cols[i % 4] + '; border-radius: 0 0 9px 9px; font-size: 0; line-height: 0;">&nbsp;</div>') +
+        '</td>';
+    }
+    return '<!-- Christmas 2026 (email.html xmasEmailOn): bunting -->\n' +
+      '<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 0 0 6px 0;">' +
+      '<tr><td colspan="' + n + '" style="height: 3px; line-height: 3px; font-size: 0; background-color: ' + C.gold + '; border-radius: 2px;">&nbsp;</td></tr>' +
+      '<tr>' + cells + '</tr></table>\n' +
+      (tag ? '<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 0 0 16px 0;"><tr><td align="right" style="padding: 0;">' +
+        '<span style="display: inline-block; background-color: ' + C.cream + '; border: 1px solid ' + C.gold + '; color: ' + C.red + '; font-family: \'Oswald\', Arial, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; padding: 5px 12px; border-radius: 30px;">&#9679;&nbsp; ' + esc(tag) + '</span>' +
+        '</td></tr></table>\n' : '');
+  }
+  // The sign-off card above the footer.
+  function signoff(tag, org) {
+    return '<!-- Christmas 2026: sign-off -->\n' +
+      '<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" bgcolor="' + C.navy + '" style="margin: 32px 0 0 0; background-color: ' + C.navy + '; border-radius: 12px;">' +
+      '<tr><td align="center" style="padding: 24px 26px 26px 26px; text-align: center;">' +
+      '<p style="margin: 0 0 8px 0; font-family: Arial, sans-serif; font-size: 14px; line-height: 14px; color: ' + C.gold + '; letter-spacing: 6px;">&#9733; &#9733; &#9733;</p>' +
+      '<h3 style="margin: 0 0 8px 0; font-family: \'Oswald\', Arial, sans-serif; font-size: 22px; font-weight: 700; line-height: 1.25; color: #ffffff; letter-spacing: 1px; text-transform: uppercase;">' + esc(tag || 'Season’s Greetings') + '</h3>' +
+      '<p style="margin: 0; font-family: \'Roboto\', Arial, sans-serif; font-size: 14px; line-height: 1.6; color: #dbe4ea;">From all of us at ' + esc(org || 'SME South Africa') + ': thank you for building with us this year. Rest well, and we’ll see you in the new year.</p>' +
+      '</td></tr>' +
+      '<tr><td style="height: 5px; line-height: 5px; font-size: 0; background-color: ' + C.red + '; border-radius: 0 0 12px 12px;">&nbsp;</td></tr>' +
+      '</table>\n';
+  }
+  return { strip: strip, signoff: signoff, C: C };
+})();
+// The wording for THIS email, or '' when the season is off (dates, the owner's Admin switch, Vantly) or
+// the email opted out. The gated 2026 templates have their own type system and are left alone.
+function xmasEmailTag(){
+  if(!(window.voltFestiveOn && window.voltFestiveOn()) || currentTpl().typo) return '';
+  const el = document.getElementById('xmasTag');
+  return el ? el.value : 'Season\u2019s Greetings';
+}
+const XMAS_GREET_MARK = '<p style="margin-top: 0; font-weight: 600;">';   // every template's greeting line
 function assemble(bodyHtml, editable){
   if(state.imported){
     const b = editable ? '<div class="volt-editable">' + bodyHtml + '</div>' : bodyHtml;
@@ -1394,7 +1451,12 @@ function assemble(bodyHtml, editable){
   const content = editable ? '<div class="volt-editable">' + inner + '</div>' : inner;
   // The family backstop runs over the WHOLE email, shell included — the header/footer had bare
   // sized text too, so normalising only the middle still left a face mismatch top and bottom.
-  return normalizeFontStacks(ensureFontFamily(shellTopWithGreeting() + '\n' + content + '\n' + currentTpl().bottom(), typo), typo);
+  // Christmas 2026: bunting just above the greeting, the greeting card just above the footer. Both sit
+  // outside the editable area, like the shell, and are fully inline-styled.
+  let top = shellTopWithGreeting();
+  const xt = xmasEmailTag();
+  if(xt){ const at = top.lastIndexOf(XMAS_GREET_MARK); const strip = XMAS_EMAIL.strip(xt); top = at >= 0 ? top.slice(0, at) + strip + top.slice(at) : top + strip; }
+  return normalizeFontStacks(ensureFontFamily(top + '\n' + content + (xt ? '\n' + XMAS_EMAIL.signoff(xt) : '') + '\n' + currentTpl().bottom(), typo), typo);
 }
 // Minimal Outlook + Gmail-safe wrapper: MSO ghost table (fixes Outlook width) + a 600px
 // centred container with safe defaults. Used for pasted/imported HTML.
@@ -2489,6 +2551,12 @@ if (typeof window.voltOnRebrand === 'function') window.voltOnRebrand((defs) => {
     if(hint) hint.style.display = has ? 'inline' : 'none';
   }
   if(sv) sv.addEventListener('change', ()=>{ syncStarterBtn(); r26SyncMastDefaults(); renderPreview(state.body); r26RenderPanel(); });
+  // Christmas 2026: the picker shows only in season; changing it (or the owner's switch) redraws the preview.
+  const xmSel = document.getElementById('xmasTag'), xmField = document.getElementById('xmasField');
+  const syncXmas = () => { if(xmField) xmField.style.display = (window.voltFestiveOn && window.voltFestiveOn()) ? '' : 'none'; };
+  syncXmas();
+  document.addEventListener('volt:orgsettings', () => { syncXmas(); if(state.body != null) renderPreview(state.body); });
+  if(xmSel) xmSel.addEventListener('change', () => { renderPreview(state.body); scheduleAutosave(); });
   if(btn) btn.addEventListener('click', ()=>{ loadStarter(); r26RenderPanel(); });
   syncStarterBtn();
 })();
@@ -2564,7 +2632,7 @@ function insertToken(tok){
 
 // Show the sample on load so the design is visible immediately.
 // ---- Phase B: save / load newsletter drafts (per account, in the database) ----
-const DRAFT_FIELDS = ['r26-series','r26-date','r26-title','r26-sub','brief','subject','previewText','audienceSize','sendHour','greeting','shellVariant','ct-heading','ct-body','ct-image','ct-rr-title','ct-rr-link','ct2-heading','ct2-body','ct2-image','ct2-rr-title','ct2-rr-link','ct3-heading','ct3-body','ct3-image','ct3-rr-title','ct3-rr-link','wb-title','wb-desc','wb-date','wb-btn','wb-link','rs-title','rs-desc','rs-link','rs-btn','pc-title','pc-guest','pc-guestlink','pc-cover','pc-desc','pc-link','pc-btn','pc-spotify','pc-apple','pc-youtube','mc-title','mc-price','mc-was','mc-image','mc-desc','mc-link','mc-btn','mc-also','mc-eyebrow','mc-trust','sp-brand','sp-title','sp-body','sp-bullets','sp-link','sp-btn','tk-ritual','tk-shout','tk-title','tk-body','tk-poll','tk-cta','cs-html'];
+const DRAFT_FIELDS = ['xmasTag','r26-series','r26-date','r26-title','r26-sub','brief','subject','previewText','audienceSize','sendHour','greeting','shellVariant','ct-heading','ct-body','ct-image','ct-rr-title','ct-rr-link','ct2-heading','ct2-body','ct2-image','ct2-rr-title','ct2-rr-link','ct3-heading','ct3-body','ct3-image','ct3-rr-title','ct3-rr-link','wb-title','wb-desc','wb-date','wb-btn','wb-link','rs-title','rs-desc','rs-link','rs-btn','pc-title','pc-guest','pc-guestlink','pc-cover','pc-desc','pc-link','pc-btn','pc-spotify','pc-apple','pc-youtube','mc-title','mc-price','mc-was','mc-image','mc-desc','mc-link','mc-btn','mc-also','mc-eyebrow','mc-trust','sp-brand','sp-title','sp-body','sp-bullets','sp-link','sp-btn','tk-ritual','tk-shout','tk-title','tk-body','tk-poll','tk-cta','cs-html'];
 const PROJECTS_URL = '/api/projects';
 let currentDraftId = null;
 function setDraftStatus(msg, kind){ const s=document.getElementById('draftStatus'); if(!s) return; s.textContent=msg||''; s.className='kit-status'+(kind?' '+kind:''); }
