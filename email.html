@@ -727,7 +727,7 @@ const SHELL_TOP = `<div id="body" style="background-color: #f0f2f5; padding: 20p
             <table width="100%" border="0" cellspacing="0" cellpadding="0" align="center">
                 <tr><td class="banner-td" align="center" style="padding: 0; line-height: 0; font-size: 0;">
                     <a href="https://smesouthafrica.co.za/newsletter/" target="_blank" style="text-decoration: none; border: none;">
-                        <img src="https://smesouthafrica.co.za/wp-content/uploads/2026/07/1-NEWSLETTER-FOR-SMES-IN-SOUTH-AFRICA-2.png" alt="#1 Newsletter for SMEs in South Africa" width="600" style="width: 100%; max-width: 600px; height: auto; display: block; border: 0; border-radius: 0;">
+                        <img src="https://smesouthafrica.co.za/wp-content/uploads/2026/11/1-NEWSLETTER-FOR-SMES-IN-SOUTH-AFRICA.png" alt="#1 Newsletter for SMEs in South Africa" width="600" style="width: 100%; max-width: 600px; height: auto; display: block; border: 0; border-radius: 0;">
                     </a>
                 </td></tr>
             </table>
@@ -2530,9 +2530,11 @@ if (typeof window.voltOnRebrand === 'function') window.voltOnRebrand((defs) => {
   Object.keys(R26E.starters).forEach(k => { if (!STARTERS[k]) STARTERS[k] = R26E.starters[k]; });
   const sv = document.getElementById('shellVariant');
   if (sv && !sv.querySelector('optgroup[data-r26]')) {
-    const g = document.createElement('optgroup'); g.label = window.voltRebrandReleased ? 'SME South Africa 2026' : 'SME South Africa 2026 · Preview (preview team only)'; g.setAttribute('data-r26', '1');
+    const g = document.createElement('optgroup'); g.label = window.voltRebrandReleased ? 'SME South Africa 2026' : '2026 rebrand · NOT LIVE YET (preview team only)'; g.setAttribute('data-r26', '1');
     Object.keys(R26E.templates).forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = '✦ ' + R26E.templates[k].label; g.appendChild(o); });
-    sv.insertBefore(g, sv.firstChild);
+    // Below the legacy templates: those are the ones in use. Until release the 2026 group sat on top, and
+    // with names like "Thursday Toolkit" in both lists it was easy to pick the 2026 one by mistake.
+    sv.appendChild(g);
     if (window._r26PendingShell && R26E.templates[window._r26PendingShell]) { sv.value = window._r26PendingShell; window._r26PendingShell = null; sv.dispatchEvent(new Event('change')); }
   }
   const add = document.getElementById('r26AddType');
