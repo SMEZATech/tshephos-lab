@@ -36,7 +36,13 @@ function call(handler, req) {
       json(b) { resolve({ status, body: b }); return this; },
       end() { resolve({ status, body: null }); return this; },
     };
-    const sub = Object.assign({}, req, { query: Object.assign({}, req.query, { action: "drain" }) });
+    // A plain object, NOT Object.assign({}, req): on Vercel, req is a Node IncomingMessage whose
+    // `headers` is a getter on the prototype, so a spread/assign copy silently drops it (and with it
+    // the cron key — every platform answered "Bad cron key" on the first live run).
+    const sub = {
+      method: req.method, url: req.url, headers: req.headers, socket: req.socket, body: req.body,
+      query: Object.assign({}, req.query, { action: "drain" }),
+    };
     // First resolve wins: a handler that returns without answering still settles (as an error).
     Promise.resolve(handler(sub, res)).then(
       () => resolve({ status: 500, body: { error: "drain returned no response" } }),

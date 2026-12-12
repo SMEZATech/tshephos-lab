@@ -88,6 +88,17 @@ r = await tick();
 expect("a platform whose queue can't be read turns the run red", r.status === 500 && r.body.broken.includes("instagram"), r.body);
 expect("…without stopping the other platforms", r.body.platforms.facebook.status === 200 && r.body.platforms.tiktok.status === 200, r.body.platforms);
 
+// Like production: Node's IncomingMessage keeps `headers` as a getter on its prototype, which a
+// spread/assign copy drops. The first live run failed exactly this way ("Bad cron key" x3).
+{
+  beats = []; mode = {};
+  const proto = { get headers() { return { "x-volt-cron": "cron-secret", origin: "https://tshephos-lab.vercel.app" }; } };
+  const req = Object.assign(Object.create(proto), { method: "GET", query: {}, socket: { remoteAddress: "9.9.9.200" } });
+  let status = 0, body = null;
+  await drain(req, { setHeader() {}, status(c) { status = c; return this; }, json(b) { body = b; return this; }, end() { return this; } });
+  expect("headers on the request's prototype (as on Vercel) still reach every platform", status === 200 && Object.values(body.platforms).every((p) => p.status === 200), body);
+}
+
 beats = []; mode = { noHeartbeat: true };
 r = await tick();
 expect("no heartbeat table yet: posting still works and says so", r.status === 200 && r.body.heartbeat === "not-set-up", r.body);
