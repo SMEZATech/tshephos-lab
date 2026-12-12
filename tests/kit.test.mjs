@@ -23,11 +23,18 @@ const USERS = {
   client: { id: "u-client", email: "client@gmail.com", email_confirmed_at: OK },
 };
 const kitCalls = [];
+let rejectFilter = false;
 const json = (status, body) => ({ ok: status >= 200 && status < 300, status, headers: new Headers({ "content-type": "application/json" }), json: async () => body, text: async () => JSON.stringify(body) });
 globalThis.fetch = async (url, init = {}) => {
   const u = new URL(url);
   if (u.hostname === "api.kit.com") {
-    kitCalls.push({ path: u.pathname, key: init.headers && init.headers["X-Kit-Api-Key"] });
+    const method = init.method || "GET";
+    const body = init.body ? JSON.parse(init.body) : null;
+    kitCalls.push({ path: u.pathname, key: init.headers && init.headers["X-Kit-Api-Key"], method, body });
+    if (method === "POST") {
+      if (rejectFilter && body.subscriber_filter) return json(422, { errors: ["bad filter"] });
+      return json(201, { broadcast: { id: 99 } });
+    }
     if (u.pathname.endsWith("/subscribers")) return json(200, { subscribers: [{ id: 1, first_name: "Real", email_address: "real@example.com", fields: {} }] });
     return json(200, { broadcasts: [] });
   }
@@ -38,7 +45,7 @@ globalThis.fetch = async (url, init = {}) => {
   return json(200, []);
 };
 
-const kit = (await imp("api/_routes/kit.js")).default;
+const { default: kit, AUDIENCES } = await imp("api/_routes/kit.js");
 
 let pass = 0, fail = 0;
 const expect = (name, cond, detail) => { if (cond) { pass++; console.log("  ok   " + name); } else { fail++; console.log("  FAIL " + name + "  → " + JSON.stringify(detail).slice(0, 300)); } };
@@ -75,6 +82,30 @@ expect("with its own key it reads its own list", r.status === 200 && kitCalls.ev
 
 r = await run(mkReq(null, { action: "subscribers" }));
 expect("signed out gets 401", r.status === 401, r);
+
+// ---- Draft audience: a Volt draft never reaches the whole list by accident ----
+const draft = (user, body, extra) => run(Object.assign(mkReq(user, {}, extra), { method: "POST", body: Object.assign({ subject: "S", html: "<p>x</p>" }, body) }));
+const lastPost = () => kitCalls.filter((c) => c.method === "POST").pop();
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+kitCalls.length = 0;
+r = await draft("thabo", {});
+expect("a draft with no audience chosen gets the Tuesday Newsletter filter", r.status === 200 && r.body.audience === "newsletter" && same(lastPost().body.subscriber_filter, AUDIENCES.newsletter.filter), { r, post: lastPost() });
+r = await draft("thabo", { audience: "nonsense" });
+expect("an unknown audience falls back to the Newsletter filter, not the whole list", r.body.audience === "newsletter" && !!lastPost().body.subscriber_filter, r.body);
+r = await draft("thabo", { audience: "funding" });
+expect("the Funding audience targets the Business Funding segment", r.body.audience === "funding" && /489787/.test(JSON.stringify(lastPost().body.subscriber_filter)), lastPost().body);
+kitCalls.length = 0;
+r = await draft("thabo", { audience: "all" });
+expect("the whole list without confirmation is refused, and nothing reaches Kit", r.status === 400 && r.body.error === "WHOLE_LIST_UNCONFIRMED" && !lastPost(), r);
+r = await draft("thabo", { audience: "all", confirmAll: true });
+expect("the whole list with confirmation sends no filter", r.status === 200 && !("subscriber_filter" in lastPost().body), lastPost().body);
+r = await draft("client", { audience: "newsletter" }, { "x-kit-key": "clients-own-key" });
+expect("a personal Kit key never gets SME SA's segment ids", r.status === 200 && !("subscriber_filter" in lastPost().body) && r.body.audience === null, lastPost().body);
+rejectFilter = true; kitCalls.length = 0;
+r = await draft("thabo", {});
+expect("if Kit refuses the filter, the draft is still created with a loud warning", r.status === 200 && r.body.id === 99 && /NO audience/.test(r.body.audienceWarning || "") && kitCalls.filter((c) => c.method === "POST").length === 2, r.body);
+rejectFilter = false;
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

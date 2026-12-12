@@ -320,7 +320,14 @@ const FAM_BODY = "'Roboto',Arial,Helvetica,sans-serif";
 // Stacks fall back to Helvetica/Arial because Outlook never loads the web fonts.
 const FAM_HEAD_2026 = "'Plus Jakarta Sans',Helvetica,Arial,sans-serif";
 const FAM_BODY_2026 = "Inter,Helvetica,Arial,sans-serif";
-const TYPO_2024 = { P: BASE_P, H2: BASE_H2, H3: BASE_H3, LI: BASE_LI, RR: BASE_RR, HEAD: FAM_HEAD, BODY: FAM_BODY };
+// Links and article images in the 2024 set used to be styled ONLY by the shell's <style> block, which
+// Outlook desktop and several webmail views drop: links fell back to default blue and a 650px image
+// overflowed the 600px email (the 8 Dec 2026 Tuesday). These mirror that stylesheet, inline.
+const TYPO_2024 = { P: BASE_P, H2: BASE_H2, H3: BASE_H3, LI: BASE_LI, RR: BASE_RR, HEAD: FAM_HEAD, BODY: FAM_BODY,
+  A:  "color:#9c1c1f;font-weight:bold;text-decoration:none;border-bottom:1px solid rgba(156,28,31,0.3);",
+  RL: "color:#0a2c3d;font-weight:700;font-style:normal;text-decoration:none;border-bottom:1px solid transparent;",
+  IMG: "width:100%;max-width:530px;height:auto;display:block;margin:15px 0;border-radius:8px;border:1px solid #eeeeee;",
+  IMGW: 530 };
 const TYPO_2026 = {
   y2026: true,
   P:  "font-family:" + FAM_BODY_2026 + ";color:#121A21;font-size:16px;line-height:1.65;margin:0 0 16px 0;",
@@ -331,6 +338,8 @@ const TYPO_2026 = {
   A:  "color:#DC183C;font-weight:700;text-decoration:none;border-bottom:1px solid rgba(220,24,60,0.3);",
   IMG: "display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:12px;margin:0 0 18px 0;",
   HR: '<table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="margin:28px 0;"><tr><td height="1" bgcolor="#E7EBEF" style="height:1px;font-size:0;line-height:0;background:#E7EBEF;">&nbsp;</td></tr></table>',
+
+  IMGW: 520,
   HEAD: FAM_HEAD_2026, BODY: FAM_BODY_2026
 };
 
@@ -355,13 +364,23 @@ function inlineBaseTypography(html, typo){
     .replace(/<li\b[^>]*>/gi, t => injectBaseStyle(t, T.LI))
     .replace(/<div\b[^>]*\bclass="[^"]*related-reading[^"]*"[^>]*>/gi, t => injectBaseStyle(t, T.RR));
   if (T.y2026) {
-    // The 2026 shell's <style> block is resets + phone stacking only, so the bits the 2024 shell
-    // styled from its stylesheet (generated-body links, images, the dashed divider) are inlined here.
-    out = out.split(HR).join(T.HR)
-      .replace(/<hr\b[^>]*>/gi, T.HR)
-      .replace(/<img\b[^>]*\bclass="[^"]*newsletter-image[^"]*"[^>]*>/gi, t => /\bstyle\s*=/.test(t) ? t : t.replace(/^<img/i, '<img style="' + T.IMG + '"'))
-      .replace(/<a\b(?![^>]*\bstyle\s*=)([^>]*)>/gi, '<a style="' + T.A + '"$1>');
+    // The 2026 shell's <style> block is resets + phone stacking only, so its dashed divider is swapped here.
+    out = out.split(HR).join(T.HR).replace(/<hr\b[^>]*>/gi, T.HR);
   }
+  // Article images and links, for BOTH sets (see TYPO_2024). An image gets its style and an Outlook
+  // width attribute only if it has none; a link gets its colour only if it has none, so a section's
+  // own deliberate styling always wins. Related-reading links keep their navy look, not the red.
+  out = out
+    .replace(/<img\b[^>]*\bclass="[^"]*newsletter-image[^"]*"[^>]*>/gi, t => {
+      if (!/\bstyle\s*=/i.test(t)) t = t.replace(/^<img/i, '<img style="' + T.IMG + '"');
+      if (!/\bwidth\s*=/i.test(t)) t = t.replace(/^<img/i, '<img width="' + T.IMGW + '"');
+      return t;
+    })
+    .replace(/<a\b[^>]*>/gi, t => {
+      const m = t.match(/\bstyle\s*=\s*"([^"]*)"/i);
+      if (m && /(^|[;\s])color\s*:/i.test(m[1])) return t;
+      return injectBaseStyle(t, /\bclass="[^"]*related-link/i.test(t) && T.RL ? T.RL : T.A);
+    });
   return out;
 }
 

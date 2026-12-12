@@ -277,6 +277,18 @@ Keep it warm and practical."></textarea>
         <div class="charhint" id="sendHourHint"></div>
       </div>
     </div>
+    <div class="row" style="margin-top:14px;">
+      <div class="field">
+        <label class="lbl" for="kitAudience">Kit audience <span class="opt">— who the Kit draft is addressed to</span></label>
+        <select id="kitAudience">
+          <option value="newsletter">Newsletter list (Tuesday standard, about 21k)</option>
+          <option value="funding">Business Funding segment</option>
+          <option value="wide">Wide: everyone except cold, Funding and Community</option>
+          <option value="all">Whole list, no filter (asks to confirm)</option>
+        </select>
+        <div class="charhint" id="kitAudienceHint">Set on the draft for you. A draft with no audience goes to the whole list, which gets our worst opens and the most unsubscribes.</div>
+      </div>
+    </div>
     <div style="margin-top:10px;">
       <button type="button" class="addlink" id="suggestSubjects">✨ Suggest subject lines</button>
       <span class="opt" id="subjectsStatus" style="margin-left:8px;"></span>
@@ -850,7 +862,7 @@ const SHELL_TOP_FUNDING = `${BODY_OPEN}${SHELL_CSS}${WRAP_OPEN}
             <table width="100%" border="0" cellspacing="0" cellpadding="0" align="center">
                 <tr><td align="center" style="padding: 35px 40px 25px 40px; border-bottom: 1px solid #f3f5f9;">
                     <a href="https://smesouthafrica.co.za/sme-funding/" target="_blank" style="border: none;">
-                        <img src="https://smesouthafrica.co.za/wp-content/uploads/2026/03/sme-funding-logo.svg" alt="SME Funding" width="240" style="display: block; width: 240px; max-width: 100%; border: 0; margin: 0 auto;">
+                        <img src="https://tshephos-lab.vercel.app/email-assets/sme-funding-logo.png" alt="SME Funding" width="240" style="display: block; width: 240px; max-width: 100%; border: 0; margin: 0 auto;">
                     </a>
                 </td></tr>
             </table>
@@ -920,7 +932,7 @@ const SHELL_BOTTOM_MIN = `
 // funding without losing the Tuesday newsletter.
 const SHELL_BOTTOM_FUNDING = `
                 <div class="mobile-padding" style="background-color: #f8fafc; border-radius: 12px; padding: 25px 20px; border: 1px solid #e2e8f0; text-align: center; margin-top: 35px;">
-                    <img src="https://smesouthafrica.co.za/wp-content/uploads/2026/03/sme-funding-logo.svg" alt="SME Funding" width="150" style="display: block; margin: 0 auto 15px auto; width: 150px; opacity: 0.8; border: 0;">
+                    <img src="https://tshephos-lab.vercel.app/email-assets/sme-funding-logo.png" alt="SME Funding" width="150" style="display: block; margin: 0 auto 15px auto; width: 150px; opacity: 0.8; border: 0;">
                     <p style="font-size: 12px; color: #64748b; line-height: 1.5; margin: 0; text-align: center;">A specialised newsletter by SME South Africa.<br>The Lifestyle Riverfront Office Park, 21 Bosbok Road, Randpark Ridge, 2169</p>
                     <table width="40%" align="center" border="0" cellpadding="0" cellspacing="0" style="margin: 15px auto;"><tr><td style="border-top: 1px solid #cbd5e1; opacity: 0.5; font-size: 1px; line-height: 1px;">&nbsp;</td></tr></table>
                     <p style="font-family: 'Oswald', sans-serif; font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 10px 0; text-align: center;">Connect With Us</p>
@@ -1318,7 +1330,9 @@ function collectPromos(){
 function shellTopWithGreeting(){
   let top = currentTpl().top();
   const greeting = ($('#greeting') && $('#greeting').value.trim()) || '';
-  if(greeting){ top = top.replace(/(<p style="margin-top: 0; font-weight: 600;">)[\s\S]*?(<\/p>)/, function(_m,a,b){ return a + esc(greeting) + b; }); }
+  // Escape the text, but put real quotes back inside {{ }}: Kit's Liquid reads default: &quot;Boss&quot;
+  // as broken, so the greeting reached Kit drafts mangled (only the test-send path repaired it).
+  if(greeting){ const safe = esc(greeting).replace(/\{\{[\s\S]*?\}\}/g, m => m.replace(/&quot;/g, '"').replace(/&#39;|&#x27;/g, "'")); top = top.replace(/(<p style="margin-top: 0; font-weight: 600;">)[\s\S]*?(<\/p>)/, function(_m,a,b){ return a + safe + b; }); }
   return top;
 }
 // The whole editable content area: body + promos, unless the user has inline-edited (freeform),
@@ -1706,6 +1720,10 @@ function preflightRun(){
   const html = lastFragment ? previewDoc(lastFragment) : '';
 
   if(!html){ add('fail','Body','Nothing built yet — generate or import the email first.'); return issues; }
+  // The 2026 designs aren't released: a preview-team member can see them in the picker, and one was
+  // picked by mistake for a live send. Block it (a second click still sends, as with every blocker).
+  if(typeof r26Active === 'function' && r26Active() && !window.voltRebrandReleased)
+    add('fail','Template','This uses the unreleased 2026 design, which subscribers haven\'t seen yet. Switch to a legacy template, or click Send to Kit again if you really mean it.');
 
   // ---- AUDIENCE: the one check with a rand value attached ----
   // 49 of the last 286 sends opened under 3%. That is 1 035 332 recipient-sends spent on
@@ -1805,7 +1823,11 @@ function preflightRun(){
   const dataUri = imgs.filter(i => /^data:/i.test(i.getAttribute('src') || '')).length;
   if(noAlt) add('warn','Images', noAlt + ' image' + (noAlt>1?'s':'') + ' missing alt text — with images blocked (Outlook default) those spots go blank.');
   if(dataUri) add('fail','Images', dataUri + ' embedded data: image' + (dataUri>1?'s':'') + ' — Gmail/Outlook strip these. Use 📤 hosted images instead.');
-  if(!noAlt && !dataUri && imgs.length) add('ok','Images', imgs.length + ' images, all with alt text and hosted.');
+  const svgs = imgs.filter(i => /\.svg(\?|#|$)/i.test(i.getAttribute('src') || '')).length;
+  if(svgs) add('fail','Images', svgs + ' SVG image' + (svgs>1?'s':'') + ' — Gmail and Outlook don\'t show SVG in email, so readers see a broken image. Use a PNG or JPG.');
+  const placeholders = imgs.filter(i => /\/\/(?:[\w-]+\.)?(placehold\.co|placeholder\.com|via\.placeholder\.com|dummyimage\.com|placekitten\.com|picsum\.photos)\//i.test(i.getAttribute('src') || '')).length;
+  if(placeholders) add('fail','Images', placeholders + ' placeholder image' + (placeholders>1?'s':'') + ' still in the email (placehold.co and similar). Swap in the real image before sending.');
+  if(!noAlt && !dataUri && !svgs && !placeholders && imgs.length) add('ok','Images', imgs.length + ' images, all with alt text and hosted.');
 
   // ---- body-level spam scan ----
   // Strip style/script first — their textContent is CSS, which the typo scan would read as prose
@@ -2118,18 +2140,22 @@ async function sendToKit(){
   const previewText = ($('#previewText') ? $('#previewText').value : '').trim();
   if(!lastFragment){ setKitStatus('Build the email first.', 'err'); return; }
   if(!subject){ setKitStatus('Add an email subject (top of the page) before sending to Kit.', 'err'); if($('#subject')) $('#subject').focus(); return; }
+  const audience = ($('#kitAudience') ? $('#kitAudience').value : 'newsletter') || 'newsletter';
+  const confirmAll = audience === 'all';
+  if(confirmAll && !confirm('Create this draft for the WHOLE Kit list (about 53 000 people, no filter)?\n\nFull-list sends get our lowest opens and the most unsubscribes. Cancel to pick a segment instead.')) { setKitStatus('Cancelled. Pick a Kit audience above.', 'err'); return; }
   setKitStatus('Creating a draft in Kit…', 'busy'); if(btn) btn.disabled = true;
   try{
     const r = await fetch('https://tshephos-lab.vercel.app/api/kit', {
       method:'POST', headers:{ 'Content-Type':'application/json' },
-      body: JSON.stringify({ subject, previewText, html: lastFragment })
+      body: JSON.stringify({ subject, previewText, html: lastFragment, audience, confirmAll })
     });
     let data={}; try{ data = await r.json(); }catch(_){ throw new Error('Could not reach Kit.'); }
     if(r.status===503 && data.error==='NOT_CONFIGURED') throw new Error(data.message || 'Kit isn’t connected yet.');
     if(!r.ok) throw new Error((data && (data.message||data.error)) || 'Kit request failed.');
     try{ if(typeof recordGreeting==='function'){ recordGreeting($('#greeting')?$('#greeting').value:''); auditGreeting(); } }catch(_){}
     const link = ' — <a href="https://app.kit.com/broadcasts" target="_blank" rel="noopener" style="color:var(--info);">open in Kit ↗</a>';
-    setKitStatus('✅ Draft created in Kit — review the audience &amp; send it from your Kit dashboard.'+link, 'ok');
+    if(data.audienceWarning){ setKitStatus('⚠️ Draft created, but ' + esc(data.audienceWarning) + link, 'err'); }
+    else setKitStatus('✅ Draft created in Kit for: <b>' + esc(data.audienceLabel || 'the audience you set in Kit') + '</b>. Check it in Kit, then schedule the send.' + link, 'ok');
   }catch(err){ setKitStatus(esc(err.message), 'err'); }
   finally{ if(btn) btn.disabled = false; }
 }
@@ -2555,7 +2581,12 @@ if (typeof window.voltOnRebrand === 'function') window.voltOnRebrand((defs) => {
     if(btn) btn.style.display = has ? 'inline-block' : 'none';
     if(hint) hint.style.display = has ? 'inline' : 'none';
   }
-  if(sv) sv.addEventListener('change', ()=>{ syncStarterBtn(); r26SyncMastDefaults(); renderPreview(state.body); r26RenderPanel(); });
+  if(sv) sv.addEventListener('change', ()=>{ syncStarterBtn(); r26SyncMastDefaults(); renderPreview(state.body); r26RenderPanel(); syncKitAudience(); });
+  // Kit audience follows the template (Funding mailers go to the Funding segment) until the person picks one.
+  const ka = document.getElementById('kitAudience');
+  if(ka) ka.addEventListener('change', ()=>{ ka.dataset.touched = '1'; });
+  function syncKitAudience(){ if(!ka || !sv || ka.dataset.touched) return; ka.value = /funding/i.test(sv.value) ? 'funding' : 'newsletter'; }
+  syncKitAudience();
   // Christmas 2026: the picker shows only in season; changing it (or the owner's switch) redraws the preview.
   const xmSel = document.getElementById('xmasTag'), xmField = document.getElementById('xmasField');
   const syncXmas = () => { if(xmField) xmField.style.display = (window.voltFestiveOn && window.voltFestiveOn()) ? '' : 'none'; };
@@ -2637,7 +2668,7 @@ function insertToken(tok){
 
 // Show the sample on load so the design is visible immediately.
 // ---- Phase B: save / load newsletter drafts (per account, in the database) ----
-const DRAFT_FIELDS = ['xmasTag','r26-series','r26-date','r26-title','r26-sub','brief','subject','previewText','audienceSize','sendHour','greeting','shellVariant','ct-heading','ct-body','ct-image','ct-rr-title','ct-rr-link','ct2-heading','ct2-body','ct2-image','ct2-rr-title','ct2-rr-link','ct3-heading','ct3-body','ct3-image','ct3-rr-title','ct3-rr-link','wb-title','wb-desc','wb-date','wb-btn','wb-link','rs-title','rs-desc','rs-link','rs-btn','pc-title','pc-guest','pc-guestlink','pc-cover','pc-desc','pc-link','pc-btn','pc-spotify','pc-apple','pc-youtube','mc-title','mc-price','mc-was','mc-image','mc-desc','mc-link','mc-btn','mc-also','mc-eyebrow','mc-trust','sp-brand','sp-title','sp-body','sp-bullets','sp-link','sp-btn','tk-ritual','tk-shout','tk-title','tk-body','tk-poll','tk-cta','cs-html'];
+const DRAFT_FIELDS = ['xmasTag','r26-series','r26-date','r26-title','r26-sub','brief','subject','previewText','audienceSize','kitAudience','sendHour','greeting','shellVariant','ct-heading','ct-body','ct-image','ct-rr-title','ct-rr-link','ct2-heading','ct2-body','ct2-image','ct2-rr-title','ct2-rr-link','ct3-heading','ct3-body','ct3-image','ct3-rr-title','ct3-rr-link','wb-title','wb-desc','wb-date','wb-btn','wb-link','rs-title','rs-desc','rs-link','rs-btn','pc-title','pc-guest','pc-guestlink','pc-cover','pc-desc','pc-link','pc-btn','pc-spotify','pc-apple','pc-youtube','mc-title','mc-price','mc-was','mc-image','mc-desc','mc-link','mc-btn','mc-also','mc-eyebrow','mc-trust','sp-brand','sp-title','sp-body','sp-bullets','sp-link','sp-btn','tk-ritual','tk-shout','tk-title','tk-body','tk-poll','tk-cta','cs-html'];
 const PROJECTS_URL = 'https://tshephos-lab.vercel.app/api/projects';
 let currentDraftId = null;
 function setDraftStatus(msg, kind){ const s=document.getElementById('draftStatus'); if(!s) return; s.textContent=msg||''; s.className='kit-status'+(kind?' '+kind:''); }

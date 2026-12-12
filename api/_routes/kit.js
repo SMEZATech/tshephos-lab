@@ -13,6 +13,17 @@ import { blocked, rateLimit, isOwner, orgKeyFor } from "../_guard.js";
 const KIT_BASE = "https://api.kit.com/v4";
 const KIT_URL = KIT_BASE + "/broadcasts";
 
+// WHO a Volt draft goes to, on SME South Africa's own Kit account. A draft created with no
+// subscriber_filter defaults to EVERY subscriber in Kit, and several ~53k full-list sends went out
+// that way (the worst opens, clicks and unsubscribes of the quarter). The ids are that account's
+// segments; "newsletter" is exactly the filter the team's own Tuesday sends use.
+const SEG = { newsletter: 492072, funding: 489787, cold: 534489, community: 559310 };
+export const AUDIENCES = {
+  newsletter: { label: "Newsletter list (Tuesday standard)", filter: [{ all: [{ type: "segment", ids: [SEG.newsletter] }] }, { none: [{ type: "segment", ids: [SEG.funding, SEG.cold, SEG.community] }] }] },
+  funding:    { label: "Business Funding segment",           filter: [{ all: [{ type: "segment", ids: [SEG.funding] }] }, { none: [{ type: "cold_subscribers" }] }] },
+  wide:       { label: "Wide: everyone except cold, Funding and Community", filter: [{ none: [{ type: "cold_subscribers" }, { type: "segment", ids: [SEG.funding, SEG.community] }] }] },
+  all:        { label: "Whole list (no filter)",             filter: null },
+};
 const MAX_TEST_RECIPIENTS = 3;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -236,11 +247,34 @@ export default async function handler(req, res) {
       send_at: null,
     };
 
-    const r = await fetch(KIT_URL, {
+    // Audience. Company account only (a personal Kit key has its own segments, so it gets Kit's
+    // default and picks in Kit). Unknown or missing → the Tuesday standard, never the whole list;
+    // the whole list needs confirmAll, which the page only sends after an explicit confirmation.
+    let audience = null;
+    if (!personalKey) {
+      const want = String(body.audience || "newsletter");
+      audience = AUDIENCES[want] ? want : "newsletter";
+      if (audience === "all" && body.confirmAll !== true) {
+        return res.status(400).json({ error: "WHOLE_LIST_UNCONFIRMED", message: "Sending to the whole list needs an explicit confirmation." });
+      }
+      if (AUDIENCES[audience].filter) payload.subscriber_filter = AUDIENCES[audience].filter;
+    }
+
+    const post = (p) => fetch(KIT_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json", "X-Kit-Api-Key": kitKey },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(p),
     });
+    let r = await post(payload);
+    let audienceWarning = null;
+    // If Kit ever refuses the filter (a segment deleted, an API change), still create the draft (a
+    // Tuesday must never be blocked by targeting) but say loudly that the audience is NOT set.
+    if (r.status === 422 && payload.subscriber_filter) {
+      const { subscriber_filter, ...bare } = payload;
+      r = await post(bare);
+      audienceWarning = "Kit refused Volt's audience filter, so this draft has NO audience set and would go to the whole list. Set the audience in Kit before sending.";
+      audience = null;
+    }
     const txt = await r.text();
     let data; try { data = JSON.parse(txt); } catch { data = txt; }
 
@@ -258,6 +292,9 @@ export default async function handler(req, res) {
       ok: true,
       id: b.id || null,
       publicUrl: b.public_url || null,
+      audience,
+      audienceLabel: audience ? AUDIENCES[audience].label : null,
+      audienceWarning,
     });
   } catch (err) {
     return res.status(502).json({ error: (err && err.message) || "Kit error" });
