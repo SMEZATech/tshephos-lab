@@ -719,4 +719,4 @@ export default async function handler(req, res) {
 // credential store and a second "Connect" button asking for a token Volt already has, facebook.js
 // reads the identical org_secret row (provider "instagram" — it's really "the Meta connection")
 // via this loadCreds, and posts with creds.pageId + creds.token through the same graph() helper.
-export { graph, loadCreds };
+export { graph, loadCreds, authDead };

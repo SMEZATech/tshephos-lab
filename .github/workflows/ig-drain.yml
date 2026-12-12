@@ -11,11 +11,10 @@ name: Publish due social posts
 # then it is marked errored and shows on the Schedule page) — so a five-minute outage costs five
 # minutes, not a post.
 #
-# ONE WORKFLOW, ONE SCHEDULE, ONE CURL PER PLATFORM — not a shared drain endpoint. Instagram and
-# Facebook publish through genuinely different Graph flows (media-container-then-poll vs. a direct
-# feed/photos POST) with their own queue tables, so keeping their drains as separate, independently-
-# failing endpoints means one platform's outage can never block the other's. Adding a third platform
-# later is one more curl block here, not a rewrite of this file's shape.
+# ONE CALL, /api/drain (since 2026-12-12). Each platform still drains through its own handler with
+# its own queue table, run side by side, so one platform's outage can never block another's. The
+# shared endpoint only adds what the three separate curls couldn't: one truthful status (a post lost
+# for good turns the run red) and a heartbeat. A new platform is one line in api/_routes/drain.js.
 #
 # Requires one repo secret: CRON_SECRET, matching the CRON_SECRET env var in Vercel.
 #   GitHub → Settings → Secrets and variables → Actions → New repository secret
@@ -48,17 +47,19 @@ jobs:
             echo "CRON_SECRET repo secret is not set — nothing to do."
             exit 0
           fi
-          fail=0
-          for platform in instagram facebook tiktok; do
-            echo "== $platform =="
-            code=$(curl -sS -o /tmp/out.json -w '%{http_code}' \
-              -H "x-volt-cron: $CRON_SECRET" \
-              "https://tshephos-lab.vercel.app/api/$platform?action=drain")
-            echo "HTTP $code"
-            # The body names which posts went out and why any failed — the only log for a job that
-            # runs while nobody is watching.
-            cat /tmp/out.json || true
-            echo
-            if [ "$code" != "200" ]; then fail=1; fi
-          done
-          if [ "$fail" != "0" ]; then exit 1; fi
+          # ONE call: /api/drain runs all three platforms side by side and answers 500 if a post failed
+          # for good (or a platform's drain errored), so a lost post turns this run red. It also stamps
+          # the heartbeat that Health and Schedule read. The same URL is what the external 5-minute
+          # pinger calls, because GitHub's own schedule has been running about twice a day.
+          code=$(curl -sS -o /tmp/out.json -w '%{http_code}' --max-time 280 \
+            -H "x-volt-cron: $CRON_SECRET" \
+            "https://tshephos-lab.vercel.app/api/drain")
+          echo "HTTP $code"
+          # The body names which posts went out and why any failed: the only log for a job that runs
+          # while nobody is watching.
+          cat /tmp/out.json || true
+          echo
+          if grep -q '"notSetUp":true' /tmp/out.json; then
+            echo "::warning::A platform's queue table isn't created yet (see sql/), so its scheduled posts can't go out."
+          fi
+          if [ "$code" != "200" ]; then exit 1; fi

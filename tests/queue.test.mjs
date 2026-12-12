@@ -27,6 +27,8 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.pathname.startsWith("/rest/v1/org")) return json(200, [{ id: "org-1" }]);
   if (u.pathname.startsWith("/rest/v1/member")) return json(200, [{ user_id: "x" }]);
   const table = u.pathname.replace("/rest/v1/", "");
+  // The scheduler ran a minute ago (tests/drain.test.mjs covers a stale or missing heartbeat).
+  if (table === "volt_heartbeat") return json(200, (init.method || "GET") === "GET" ? [{ at: new Date(Date.now() - 60000).toISOString(), detail: { ok: true } }] : null);
   if (/_queue$/.test(table)) {
     if (mode.missing && mode.missing[table] && (init.method || "GET") !== "POST") return json(404, { code: "PGRST205", message: "Could not find the table" });
     if (table === "ig_queue" && mode.igReadFails && (init.method || "GET") === "GET") return json(500, { message: "db down" });

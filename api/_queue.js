@@ -15,6 +15,8 @@ import { sbPatch, sbBase, db } from "./_guard.js";
 
 export const STUCK_MINUTES = 15;     // far longer than any real publish (IG polls ~40 s at most)
 export const OVERDUE_MINUTES = 10;   // a due post still pending this long means the drain isn't running
+// The clock ticks every 5 minutes; three missed ticks in a row means it has stopped or is starved.
+export const DRAIN_STALE_MINUTES = 20;
 export const QUEUES = { instagram: "ig_queue", facebook: "fb_queue", tiktok: "tiktok_queue" };
 
 export async function reapStuck(table, minutes = STUCK_MINUTES) {
@@ -44,6 +46,21 @@ export async function probeTable(table) {
 
 // One org's view of its queues. `unreachable` means the database call itself failed — which is a
 // different (and worse) state than "no posts waiting".
+// When did the scheduler last run? Read from the row api/_routes/drain.js stamps (sql/heartbeat.sql).
+// Returns { notSetUp } until that table exists, so a missing table never reads as a dead clock.
+export async function lastDrain(now = Date.now()) {
+  if ((await probeTable("volt_heartbeat")) === "missing") return { notSetUp: true };
+  try {
+    const svc = process.env.SUPABASE_SERVICE_KEY;
+    const r = await fetch(sbBase() + "/rest/v1/volt_heartbeat?select=at,detail&name=eq.drain&limit=1", { headers: { apikey: svc, Authorization: "Bearer " + svc } });
+    if (!r.ok) return { unreachable: true };
+    const rows = await r.json();
+    if (!rows.length) return { never: true, stale: true };
+    const minutesAgo = Math.max(0, Math.round((now - new Date(rows[0].at).getTime()) / 60000));
+    return { at: rows[0].at, minutesAgo, stale: minutesAgo > DRAIN_STALE_MINUTES, lastOk: !!(rows[0].detail && rows[0].detail.ok) };
+  } catch (e) { return { unreachable: true }; }
+}
+
 export async function queueHealth(orgId, now = Date.now()) {
   const store = db(orgId);
   const iso = (ms) => encodeURIComponent(new Date(ms).toISOString());
@@ -70,6 +87,9 @@ export async function queueHealth(orgId, now = Date.now()) {
     unreachable: all.some((q) => q.unreachable),
     notSetUp: Object.keys(out).filter((k) => out[k].notSetUp),
   };
-  summary.healthy = !summary.unreachable && summary.overdue === 0 && summary.stuck === 0;
-  return { queues: out, summary };
+  const drain = await lastDrain(now);
+  summary.lastDrainMinutesAgo = drain.minutesAgo == null ? null : drain.minutesAgo;
+  summary.drainStale = !!drain.stale;
+  summary.healthy = !summary.unreachable && summary.overdue === 0 && summary.stuck === 0 && !drain.stale;
+  return { queues: out, summary, drain };
 }

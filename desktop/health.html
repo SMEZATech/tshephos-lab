@@ -243,8 +243,11 @@ function sessionReady(){
     const s = d.summary || {};
     if (s.unreachable) throw new Error('the queue tables could not be read — scheduled posts will not publish');
     if (s.stuck) throw new Error(s.stuck + ' post(s) stuck in "publishing" (interrupted) — check the platform before re-posting');
-    if (s.overdue) return { warn:true, detail: s.overdue + ' post(s) overdue, oldest ' + s.oldestOverdueMinutes + ' min — the external publisher trigger may not be running' };
-    return { detail: 'nothing overdue or stuck' + (s.errors24h ? ' · ' + s.errors24h + ' failed post(s) in the last 24h (see Schedule)' : '') };
+    const ago = (m) => m == null ? 'never' : m < 60 ? m + ' min ago' : m < 2880 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago';
+    const ran = d.drain && d.drain.notSetUp ? 'last run unknown (run sql/heartbeat.sql)' : 'last ran ' + ago(s.lastDrainMinutesAgo);
+    if (s.drainStale) return { warn:true, detail: 'the scheduler ' + ran + ' — it should run every 5 minutes, so scheduled posts are going out late' + (s.overdue ? ' · ' + s.overdue + ' post(s) overdue now' : '') };
+    if (s.overdue) return { warn:true, detail: s.overdue + ' post(s) overdue, oldest ' + s.oldestOverdueMinutes + ' min, ' + ran + ' — the external publisher trigger may not be running' };
+    return { detail: ran + ' · nothing overdue or stuck' + (s.errors24h ? ' · ' + s.errors24h + ' failed post(s) in the last 24h (see Schedule)' : '') };
   }, { skipWhy:'needs sign-in' }));
   reads.push(await check('postiz · channels', async () => {
     if (!signedIn()) return 'SKIP';

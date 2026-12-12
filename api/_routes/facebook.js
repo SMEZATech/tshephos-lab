@@ -17,7 +17,7 @@
 
 import { blocked, sbRest, sbBase, recordMetric, cronKeyOk } from "../_guard.js";
 import { reapStuck, probeTable } from "../_queue.js";
-import { graph, loadCreds } from "./instagram.js";
+import { graph, loadCreds, authDead } from "./instagram.js";
 
 const MAX_ATTEMPTS = 3;
 
@@ -199,11 +199,16 @@ export default async function handler(req, res) {
         try { await recordMetric(row.org_id, { platform: "facebook", external_id: out.postId, posted_text: row.message || "", published_at: new Date().toISOString() }); } catch (e) {}
       } catch (e) {
         const attempts = (row.attempts || 0) + 1;
-        const giveUp = attempts >= MAX_ATTEMPTS;
+        // Same rule as Instagram (same Meta token): a revoked or expired token fails identically on
+        // every retry, so fail it now with a reason instead of burning three attempts in 15 minutes.
+        const dead = authDead(e);
+        const giveUp = dead || attempts >= MAX_ATTEMPTS;
         await finish(row.id, {
           status: giveUp ? "error" : "pending",
           attempts,
-          error: String((e && e.message) || "Publish failed").slice(0, 400),
+          error: (dead
+            ? "Facebook disconnected: Meta no longer accepts Volt's access token. Reconnect in Admin, then reschedule this. (" + String((e && e.message) || "").slice(0, 200) + ")"
+            : String((e && e.message) || "Publish failed")).slice(0, 400),
         });
         done.push({ id: row.id, ok: false, error: (e && e.message) || "failed", attempts, giveUp });
       }

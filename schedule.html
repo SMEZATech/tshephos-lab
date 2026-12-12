@@ -1106,6 +1106,7 @@ async function checkQueueHealth(){
     const msgs = [];
     if(s.unreachable) msgs.push('<b>The schedule can’t be read right now</b> (database unreachable). Scheduled posts will not go out until it is back.');
     if(s.overdue) msgs.push('<b>' + s.overdue + ' scheduled post' + (s.overdue>1?'s are':' is') + ' running late</b> — the oldest was due ' + s.oldestOverdueMinutes + ' min ago. The publisher that sends scheduled posts may not be running; tell Joel.');
+    if(s.drainStale && !s.overdue){ const m = s.lastDrainMinutesAgo; msgs.push('<b>The publisher hasn’t run ' + (m == null ? 'yet' : 'for ' + (m < 120 ? m + ' min' : Math.round(m / 60) + ' hours')) + '.</b> It should run every 5 minutes, so anything scheduled will go out late. Tell Joel.'); }
     if(s.stuck) msgs.push('<b>' + s.stuck + ' post' + (s.stuck>1?'s were':' was') + ' interrupted while publishing.</b> Check the platform before re-posting — it may already be live.');
     el.innerHTML = msgs.join('<br>');
     el.style.display = msgs.length ? 'block' : 'none';
