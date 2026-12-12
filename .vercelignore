@@ -1,0 +1,19 @@
+# Never uploaded to Vercel, so never served by the live site. They stay in git (CI and the team
+# still use them); this repo is public anyway, but the live domain shouldn't hand out internal
+# notes, schema or debug pages to anyone who guesses a URL. Anything an API route reads at runtime
+# must NOT be listed here. smoke.html stays: Health links to it.
+AUDIT-*.md
+BLUEPRINT.html
+README.md
+SETUP-*.md
+privacy_debug.html
+terms_debug.html
+homepage-raw.html
+vantly-theme.zip
+vantly-theme/
+wp-templates/
+sql/
+tests/
+smoke.cjs
+ci-render.cjs
+.github/

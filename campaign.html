@@ -224,6 +224,9 @@ document.querySelectorAll('#fmtSeg button').forEach(b => b.addEventListener('cli
 }));
 
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
+// Copy buttons carry their text in data-copy (HTML-escaped by esc()) and one delegated listener reads it.
+// The old inline onclick='copyText(JSON)' broke on any apostrophe in AI copy, and let one inject script.
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-copy]'); if (b) copyText(b.getAttribute('data-copy')); });
 function copyText(s){ navigator.clipboard.writeText(s).then(() => toast('Copied ✓')).catch(() => toast('Copy failed')); }
 
 // ── Studio's render engine, shared live: render each creative through the REAL production
@@ -373,7 +376,7 @@ function renderResults(c){
       <div class="ctaline">${esc(v.cta)}</div>
       <div class="tags">${(v.hashtags || []).map(h => '<span class="tag">#' + esc(h) + '</span>').join('')}</div>
       <div class="actions">
-        <button class="mini" onclick='copyText(${JSON.stringify(v.headline + '\n\n' + v.body + '\n\n' + v.cta + '\n' + (v.hashtags || []).map(h => '#' + h).join(' '))})'>⧉ Copy</button>
+        <button class="mini" data-copy="${esc(v.headline + '\n\n' + v.body + '\n\n' + v.cta + '\n' + (v.hashtags || []).map(h => '#' + h).join(' '))}">⧉ Copy</button>
         <button class="mini" onclick="rerollCopy(${i}, this)">↻ Reroll</button>
         <button class="mini hot" onclick='toStudio(${JSON.stringify(v.headline)}, ${JSON.stringify(v.body)})'>🎨 Studio</button>
       </div>
@@ -392,7 +395,7 @@ function renderResults(c){
       <p class="hl">${esc(c.email && c.email.subject || '')}</p>
       <p class="body">${esc(c.email && c.email.brief || '')}</p>
       <div class="actions">
-        <button class="mini" onclick='copyText(${JSON.stringify((c.email && c.email.subject || '') + '\n\n' + (c.email && c.email.brief || ''))})'>⧉ Copy</button>
+        <button class="mini" data-copy="${esc((c.email && c.email.subject || '') + '\n\n' + (c.email && c.email.brief || ''))}">⧉ Copy</button>
         <button class="mini hot" onclick="toEmail()">✉️ Write it in Email</button>
       </div>
     </div>`;
@@ -405,7 +408,7 @@ function renderResults(c){
       <span class="when">${esc(p.platform)} · ${esc(p.day)} ${esc(p.time)}</span>
       <p class="txt">${esc(p.text)}</p>
       <div class="actions">
-        <button class="mini" onclick='copyText(${JSON.stringify(p.text)})'>⧉ Copy</button>
+        <button class="mini" data-copy="${esc(p.text)}">⧉ Copy</button>
       </div>
     </div>`).join('')
     + ((c.posts || []).length ? '<div class="card" style="align-items:flex-start;justify-content:center;"><p class="body">Load all ' + c.posts.length + ' posts into the Schedule composer (they land in your caption library too).</p><button class="mini hot" onclick="toSchedule()">📅 Send all to Schedule</button></div>' : '');

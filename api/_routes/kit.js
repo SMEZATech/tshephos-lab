@@ -131,7 +131,18 @@ export default async function handler(req, res) {
 
   // Resolve the Kit API key: a personal key (⚙ Settings, sent as x-kit-key) wins if present,
   // otherwise the org key in Vercel — desktop users without a personal key were dead-ended.
-  const kitKey = (req.headers["x-kit-key"] && String(req.headers["x-kit-key"]).trim()) || process.env.KIT_API_KEY;
+  const personalKey = (req.headers["x-kit-key"] && String(req.headers["x-kit-key"]).trim()) || "";
+  // The Vercel key is SME South Africa's own Kit account (its subscriber list and broadcasts). It is
+  // only for the company workspace: a personal-address account (a private client on
+  // ALLOWED_EMAIL_EXTRA, which gets its own one-person workspace) must bring its own Kit key.
+  const companyAccount = !!(req.volt && req.volt.user && !orgKeyFor(req.volt.user).startsWith("user:"));
+  if (!personalKey && !companyAccount) {
+    return res.status(403).json({
+      error: "OWN_KIT_KEY_REQUIRED",
+      message: "Connect your own Kit account: add your Kit API key in ⚙ Settings.",
+    });
+  }
+  const kitKey = personalKey || process.env.KIT_API_KEY;
   if (!kitKey) {
     return res.status(503).json({
       error: "NOT_CONFIGURED",
@@ -147,6 +158,11 @@ export default async function handler(req, res) {
   // email_address at the top level and any custom fields (industry, business_name, city — the
   // same keys Volt's own MERGE_FIELDS write into {{ subscriber.* }} tags) under `fields`.
   if (req.method === "GET" && req.query && req.query.action === "subscribers") {
+    // Real subscribers' names and emails: the workspace owner only on the company list (the page's
+    // "preview as" picker quietly does without it for everyone else). Your own Kit key, your own list.
+    if (!personalKey && !isOwner(req.volt)) {
+      return res.status(403).json({ error: "OWNER_ONLY", message: "Only the workspace owner can preview as a real subscriber." });
+    }
     try {
       const sr = await fetch(KIT_BASE + "/subscribers?per_page=6&status=active", { headers: kitHeaders });
       const sd = await sr.json().catch(() => ({}));
