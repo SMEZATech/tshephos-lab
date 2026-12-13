@@ -128,6 +128,130 @@ async function handleTestSend(req, res, body) {
   }
 }
 
+// ---- Send history (?action=history) ----
+const HISTORY_CACHE = new Map();             // per warm instance; Kit's numbers move slowly
+const HISTORY_TTL_MS = 15 * 60 * 1000;
+const RESEND_RE = /^\s*(resend(ing)?\s*[:\-–]|re\s*:)/i;
+const SERIES = { 2: "tuesday", 3: "wednesday", 4: "thursday" };   // weekday in SAST → newsletter series
+
+// SAST is UTC+2 all year (no daylight saving), so a fixed shift is exact.
+function sast(iso) {
+  const d = new Date(new Date(iso).getTime() + 2 * 3600 * 1000);
+  return { weekday: d.getUTCDay(), hour: d.getUTCHours(), date: d.toISOString().slice(0, 10) };
+}
+
+// Pure: one Kit broadcast + its stats → the row Stats and Pre-flight read. Exported for tests.
+export function historyRow(b, st) {
+  const sentAt = b.send_at || b.published_at;
+  const t = sast(sentAt);
+  const recipients = st.recipients || 0;
+  const opens = st.emails_opened != null ? st.emails_opened : Math.round((st.open_rate || 0) * recipients / 100);
+  const clickers = Math.round((st.click_rate || 0) * recipients / 100);
+  const totalClicks = st.total_clicks || 0;
+  return {
+    id: b.id, subject: b.subject || "(no subject)", sentAt, date: t.date, hour: t.hour,
+    series: SERIES[t.weekday] || "other",
+    resend: RESEND_RE.test(b.subject || ""),
+    recipients, opens, clickers, totalClicks,
+    unsubscribes: st.unsubscribes || 0,
+    // Security scanners "click" every link in an email. Many clicks from few people is their shape
+    // (mid-October 2026: 2,687 clicks from ~316 people), and it flatters the click numbers.
+    botSuspect: totalClicks >= 200 && clickers > 0 && totalClicks / clickers > 6,
+  };
+}
+
+const median = (xs) => { if (!xs.length) return null; const s = xs.slice().sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const r2 = (x) => x == null ? null : Math.round(x * 100) / 100;
+
+// WEIGHTED: total opens over total recipients, so a 53k send counts 53k times and a 6k resend 6k.
+function weigh(rows) {
+  const t = rows.reduce((a, r) => ({ recipients: a.recipients + r.recipients, opens: a.opens + r.opens, clickers: a.clickers + r.clickers, unsubscribes: a.unsubscribes + r.unsubscribes }), { recipients: 0, opens: 0, clickers: 0, unsubscribes: 0 });
+  const pct = (x) => t.recipients ? r2(x / t.recipients * 100) : null;
+  return {
+    n: rows.length, recipients: t.recipients, opens: t.opens, clickers: t.clickers, unsubscribes: t.unsubscribes,
+    openRate: pct(t.opens), clickRate: pct(t.clickers), unsubRate: pct(t.unsubscribes),
+    clickToOpen: t.opens ? r2(t.clickers / t.opens * 100) : null,
+    medianOpenRate: r2(median(rows.map((r) => r.opens / r.recipients * 100))),
+  };
+}
+
+// Same band edges as Pre-flight's old hand-made table, so its wording still fits.
+const BANDS = [{ max: 8000, label: "up to 8k" }, { max: 15000, label: "8–15k" }, { max: 25000, label: "15–25k" }, { max: Infinity, label: "over 25k" }];
+
+// Pure: rows → everything Stats and Pre-flight show. Exported for tests.
+export function summariseHistory(rows) {
+  const clean = rows.filter((r) => !r.botSuspect);              // bot clicks would flatter click rates
+  const originals = clean.filter((r) => !r.resend);
+  const series = {};
+  for (const s of ["tuesday", "wednesday", "thursday", "other"]) {
+    const rs = originals.filter((r) => r.series === s);
+    if (rs.length) series[s] = Object.assign(weigh(rs), { medianRecipients: Math.round(median(rs.map((r) => r.recipients))) });
+  }
+  const bands = BANDS.map((b, i) => {
+    const lo = i ? BANDS[i - 1].max : 0;
+    const rs = originals.filter((r) => r.recipients > lo && r.recipients <= b.max);
+    return {
+      max: b.max === Infinity ? null : b.max, label: b.label, n: rs.length,
+      open: rs.length ? r2(median(rs.map((r) => r.opens / r.recipients * 100))) : null,
+      opens: rs.length ? Math.round(median(rs.map((r) => r.opens))) : null,
+      clicks: rs.length ? Math.round(median(rs.map((r) => r.clickers))) : null,
+    };
+  });
+  const hours = {};
+  for (const r of originals) (hours[r.hour] = hours[r.hour] || []).push(r.opens / r.recipients * 100);
+  const hourMedians = {};
+  for (const h of Object.keys(hours)) hourMedians[h] = { o: r2(median(hours[h])), n: hours[h].length };
+  return {
+    all: weigh(clean), originals: weigh(originals), resends: weigh(clean.filter((r) => r.resend)),
+    series, bands, hours: hourMedians,
+    botSuspect: rows.filter((r) => r.botSuspect).map((r) => ({ id: r.id, date: r.date, subject: r.subject, totalClicks: r.totalClicks, clickers: r.clickers })),
+  };
+}
+
+async function readHistory(kitHeaders, days) {
+  const cutoff = Date.now() - days * 86400000;
+  const sent = [];
+  let after = "";
+  for (let page = 0; page < 6; page++) {
+    const r = await fetch(KIT_URL + "?per_page=100" + (after ? "&after=" + encodeURIComponent(after) : ""), { headers: kitHeaders });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error((d && (d.message || d.error)) || ("Kit request failed (" + r.status + ")")); e.status = r.status; throw e; }
+    const list = (d && d.broadcasts) || [];
+    let older = false;
+    for (const b of list) {
+      const when = b && (b.send_at || b.published_at);
+      if (!when) continue;                                   // drafts
+      const ms = new Date(when).getTime();
+      if (ms > Date.now()) continue;                         // scheduled, not sent yet
+      if (b.status && b.status !== "completed") continue;    // sending / aborted
+      if (ms < cutoff) { older = true; continue; }
+      sent.push(b);
+    }
+    const pg = d && d.pagination;
+    if (older || !pg || !pg.has_next_page || !pg.end_cursor) break;
+    after = pg.end_cursor;
+  }
+  sent.sort((a, b) => new Date(b.send_at || b.published_at) - new Date(a.send_at || a.published_at));
+  const capped = sent.slice(0, 80);
+  // Stats are one call per send; 6 at a time keeps well inside Kit's rate limit.
+  const rows = new Array(capped.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (next < capped.length) {
+      const i = next++;
+      let st = {};
+      try {
+        const sr = await fetch(KIT_URL + "/" + capped[i].id + "/stats", { headers: kitHeaders });
+        const sd = await sr.json().catch(() => ({}));
+        st = (sd && sd.broadcast && sd.broadcast.stats) || (sd && sd.stats) || {};
+      } catch (e) {}
+      rows[i] = historyRow(capped[i], st);
+    }
+  }));
+  const sends = rows.filter((r) => r && r.recipients > 0);
+  return { days, generatedAt: new Date().toISOString(), truncated: sent.length > capped.length, sends, summary: summariseHistory(sends) };
+}
+
 export default async function handler(req, res) {
   if (req.method !== "OPTIONS" && req.method !== "GET" && req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   if (await blocked(req, res, { methods: "GET, POST, OPTIONS", method: req.method, id: "kit", limit: 20, windowSec: 60 })) return;
@@ -191,6 +315,42 @@ export default async function handler(req, res) {
       return res.status(200).json({ subscribers: subs });
     } catch (err) {
       return res.status(502).json({ error: (err && err.message) || "Kit read error" });
+    }
+  }
+
+  // ---- Read: every COMPLETED send in the last N days, with full stats (Stats + Pre-flight) ----
+  // The 8-send read below can't support a benchmark: it mixes scheduled sends in, can't separate
+  // Tuesday from Thursday, and its unweighted average lets a 6k resend count as much as a 53k blast.
+  // Aggregate numbers only (no subscriber data), so any signed-in teammate may read it.
+  if (req.method === "GET" && req.query && req.query.action === "history") {
+    try {
+      const days = Math.max(7, Math.min(180, parseInt(req.query.days || "90", 10) || 90));
+      const key = kitKey + ":" + days;
+      const hit = HISTORY_CACHE.get(key);
+      if (hit && Date.now() - hit.at < HISTORY_TTL_MS) return res.status(200).json(hit.body);
+      const body = await readHistory(kitHeaders, days);
+      HISTORY_CACHE.set(key, { at: Date.now(), body });
+      return res.status(200).json(body);
+    } catch (err) {
+      const auth = err && (err.status === 401 || err.status === 403);
+      return res.status(auth ? 401 : 502).json({ error: (err && err.message) || "Kit history read failed" });
+    }
+  }
+
+  // ---- Read: the links clicked in one send (Stats → "what people clicked") ----
+  if (req.method === "GET" && req.query && req.query.action === "clicks") {
+    const id = String(req.query.id || "").replace(/\D/g, "");
+    if (!id) return res.status(400).json({ error: "Which broadcast?" });
+    try {
+      const r = await fetch(KIT_URL + "/" + id + "/clicks?per_page=100", { headers: kitHeaders });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return res.status(r.status === 404 ? 404 : 502).json({ error: (d && (d.message || d.error)) || ("Kit request failed (" + r.status + ")") });
+      const clicks = ((d.broadcast && d.broadcast.clicks) || d.clicks || [])
+        .map((c) => ({ url: String(c.url || ""), clicks: c.unique_clicks || 0 }))
+        .sort((a, b) => b.clicks - a.clicks);
+      return res.status(200).json({ id, clicks });
+    } catch (err) {
+      return res.status(502).json({ error: (err && err.message) || "Kit clicks read failed" });
     }
   }
 

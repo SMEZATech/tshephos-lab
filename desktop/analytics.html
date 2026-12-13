@@ -123,7 +123,13 @@
   .kit-row:first-child{border-top:0;}
   .kit-subj{font-size:14px; color:var(--text); font-weight:600; line-height:1.35;}
   .kit-date{display:block; font-family:var(--fm); font-size:10.5px; color:var(--faint); font-weight:400; margin-top:3px; letter-spacing:.02em;}
-  .kit-mets{display:flex; gap:14px; flex:none; font-family:var(--fm); font-size:12.5px; color:var(--dim);}
+  .kit-mets{display:flex; gap:14px; flex:none; align-items:center; font-family:var(--fm); font-size:12.5px; color:var(--dim);}
+  .kit-sers{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin-bottom:14px;}
+  .kit-ser{border:1px solid var(--border); border-radius:12px; padding:12px 14px;}
+  .kit-ser-h{font-size:14px; font-weight:700; color:var(--text); margin-bottom:6px;}
+  .kit-ser-m{display:flex; flex-wrap:wrap; gap:12px; font-family:var(--fm); font-size:12.5px; color:var(--dim);} .kit-ser-m b{color:var(--text);}
+  .kit-links{padding:4px 0 12px 12px; font-family:var(--fm); font-size:12px; color:var(--dim);}
+  .kit-link{padding:2px 0; word-break:break-all;} .kit-link span{display:inline-block; min-width:36px; color:var(--text); font-weight:700;}
 
   .grade{display:flex; align-items:center; gap:20px;}
   .grade .ring{width:90px; height:90px; border-radius:22px; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-family:var(--fd); font-weight:800; font-size:40px;}
@@ -707,58 +713,83 @@ function playbookBlock(title, items, color){
   return '<div class="pb"><h4 class="pb-h" style="color:' + color + '">' + title + '</h4><ul class="pb-list">' + items.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
 }
 
-// Newsletter (Kit) — real open/click stats for recent sends, with a subject audit.
+// Newsletter (Kit): the last 90 days of COMPLETED sends, from GET /api/kit?action=history.
+// The old version averaged the last 8 broadcasts unweighted (a 6k resend counted as much as a 53k
+// blast), included scheduled sends, rounded a 0.04% click rate to 0.0%, and read days and hours in
+// the browser's time zone. Rates here are weighted by recipients, series are split by SAST weekday,
+// and sends with scanner-shaped clicks are left out of the click numbers and flagged.
 async function loadKitStats(){
   if(state.kit || state.kitLoading) return;
   state.kitLoading = true;
   try{
-    const r = await fetch('https://tshephos-lab.vercel.app/api/kit');
+    const r = await fetch('https://tshephos-lab.vercel.app/api/kit?action=history&days=90');
     let d={}; try{ d=await r.json(); }catch(_){}
     if(r.status===503 || (d && d.error==='NOT_CONFIGURED')){ state.kit=[]; }        // no Kit → hide silently
     else if(!r.ok){ state.kitError = (d&&(d.message||d.error))||'Couldn’t load Kit stats.'; }
-    else { state.kit = (d&&d.broadcasts)||[]; }
+    else {
+      state.kitHist = d;
+      // Same shape as before (AI insights read it), most recent first.
+      state.kit = (d.sends||[]).map(s => ({ id:s.id, subject:s.subject, sentAt:s.sentAt, recipients:s.recipients,
+        openRate: s.recipients ? s.opens/s.recipients*100 : null, clickRate: s.recipients ? s.clickers/s.recipients*100 : null,
+        unsubscribes:s.unsubscribes, series:s.series, resend:s.resend, botSuspect:s.botSuspect, date:s.date, hour:s.hour }));
+    }
   }catch(e){ state.kitError = e.message; }
   finally{ state.kitLoading=false; render(); }
 }
+async function loadKitClicks(id){
+  state.kitClicks = state.kitClicks || {};
+  if(state.kitClicks[id]) { state.kitClicks[id].open = !state.kitClicks[id].open; render(); return; }
+  state.kitClicks[id] = { loading:true, open:true }; render();
+  try{
+    const r = await fetch('https://tshephos-lab.vercel.app/api/kit?action=clicks&id=' + encodeURIComponent(id));
+    const d = await r.json().catch(()=>({}));
+    state.kitClicks[id] = r.ok ? { open:true, clicks:d.clicks||[] } : { open:true, error:(d&&d.error)||'Couldn’t load the links.' };
+  }catch(e){ state.kitClicks[id] = { open:true, error:e.message }; }
+  render();
+}
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-kit-clicks]'); if(b) loadKitClicks(b.getAttribute('data-kit-clicks')); });
+
 function kitSection(){
-  if(state.kitLoading && !state.kit) return '<div class="sec"><h3 class="sec-h">📧 Newsletter (Kit)</h3><div class="skel" style="height:120px"></div></div>';
-  if(!state.kit || !state.kit.length) return state.kitError ? '<div class="sec"><h3 class="sec-h">📧 Newsletter (Kit)</h3><p class="ls-msg" style="color:var(--low)">'+esc(state.kitError)+'</p></div>' : '';
-  const bs = state.kit;
-  const withOpen = bs.filter(b=>b.openRate!=null);
-  const avg = withOpen.length ? withOpen.reduce((s,b)=>s+b.openRate,0)/withOpen.length : null;
-  const norm = s => String(s||'').replace(/^resending:\s*/i,'').trim().toLowerCase();
-  const counts = {}; bs.forEach(b=>{ const k=norm(b.subject); counts[k]=(counts[k]||0)+1; });
-  const repeated = Object.keys(counts).filter(k=>counts[k]>1);
-  const resend = bs.filter(b=>/^resending:/i.test(b.subject) && b.openRate!=null);
-  const resendAvg = resend.length ? resend.reduce((s,b)=>s+b.openRate,0)/resend.length : null;
-  const best = withOpen.slice().sort((a,b)=>b.openRate-a.openRate)[0];
+  const H = '<h3 class="sec-h">📧 Newsletter (Kit) · last 90 days</h3>';
+  if(state.kitLoading && !state.kit) return '<div class="sec">'+H+'<div class="skel" style="height:120px"></div></div>';
+  if(!state.kit || !state.kit.length) return state.kitError ? '<div class="sec">'+H+'<p class="ls-msg" style="color:var(--low)">'+esc(state.kitError)+'</p></div>' : '';
+  const S = (state.kitHist && state.kitHist.summary) || {};
+  const pct = (x, dp) => x==null ? '—' : Number(x).toFixed(dp==null?1:dp) + '%';
+  const O = S.originals || {};
   const advice = [];
-  if(avg!=null) advice.push('Average open rate across your last <b>'+withOpen.length+'</b> sends: <b>'+avg.toFixed(1)+'%</b>.');
-  if(best) advice.push('Best opener: <b>'+esc(best.subject)+'</b> — '+best.openRate.toFixed(1)+'%.');
-  if(repeated.length) advice.push('⚠ '+repeated.length+' subject line'+(repeated.length>1?'s were':' was')+' reused recently. Fresh angles consistently open better.');
-  if(resendAvg!=null && avg!=null && resendAvg < avg - 2) advice.push('“Resending:” sends average <b>'+resendAvg.toFixed(1)+'%</b> vs <b>'+avg.toFixed(1)+'%</b> overall — resends fatigue the list; a new subject usually beats a resend.');
-  // Best-send-time: which day/hour your best-opening sends went out.
-  const timed = bs.filter(b=>b.sentAt && b.openRate!=null);
-  if(timed.length>=4){
-    const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-    const dO={}, dN={};
-    timed.forEach(b=>{ const d=new Date(b.sentAt).getDay(); dO[d]=(dO[d]||0)+b.openRate; dN[d]=(dN[d]||0)+1; });
-    let bestDay=null, bestA=-1; Object.keys(dO).forEach(d=>{ const a=dO[d]/dN[d]; if(a>bestA){ bestA=a; bestDay=+d; } });
-    const topHalf = timed.slice().sort((a,b)=>b.openRate-a.openRate).slice(0, Math.max(2, Math.round(timed.length/2)));
-    const hrs = topHalf.map(b=>new Date(b.sentAt).getHours());
-    let hr=null, hc=-1; hrs.forEach(h=>{ const c=hrs.filter(x=>x===h).length; if(c>hc){ hc=c; hr=h; } });
-    if(bestDay!=null) advice.push('📆 Your best opens came from sends on <b>'+DAYS[bestDay]+'s</b>'+(hr!=null?(' around <b>'+String(hr).padStart(2,'0')+':00</b>'):'')+' — worth leaning into.');
-  }
-  const rows = bs.map(b=>{
-    const d = b.sentAt ? new Date(b.sentAt).toLocaleDateString() : '';
-    const o = b.openRate!=null ? b.openRate.toFixed(1)+'%' : '—';
-    const c = b.clickRate!=null ? b.clickRate.toFixed(1)+'%' : '—';
-    const oc = b.openRate==null?'var(--dim)':(b.openRate>=25?'var(--good)':(b.openRate>=10?'var(--mid)':'var(--low)'));
-    return '<div class="kit-row"><div><div class="kit-subj">'+esc(b.subject)+'</div><span class="kit-date">'+esc(d)+(b.recipients!=null?(' · '+fmt(b.recipients)+' sent'):'')+'</span></div>'
-      + '<div class="kit-mets"><span style="color:'+oc+'">'+o+' open</span><span>'+c+' click</span></div></div>';
+  if(O.n) advice.push('Across <b>'+O.n+'</b> original sends to <b>'+fmt(O.recipients)+'</b> people: <b>'+pct(O.openRate)+'</b> opened and <b>'+pct(O.clickRate,2)+'</b> clicked, weighted by list size. Of the people who opened, <b>'+pct(O.clickToOpen,1)+'</b> clicked.');
+  const R = S.resends || {};
+  if(R.n && O.n) advice.push('Resends (<b>'+R.n+'</b>) opened at a median <b>'+pct(R.medianOpenRate)+'</b> against <b>'+pct(O.medianOpenRate)+'</b> for originals. Send them to non-openers only.');
+  const big = (S.bands||[]).find(b=>b.label==='over 25k'), mid = (S.bands||[]).find(b=>b.label==='15–25k');
+  if(big && big.n && mid && mid.n) advice.push('Sends over 25k opened at a median <b>'+pct(big.open)+'</b> ('+big.n+' sends); 15–25k sends at <b>'+pct(mid.open)+'</b> ('+mid.n+').');
+  if((S.botSuspect||[]).length) advice.push('⚠ '+S.botSuspect.length+' send'+(S.botSuspect.length>1?'s':'')+' had scanner-shaped clicks (many clicks from few people) and '+(S.botSuspect.length>1?'are':'is')+' left out of these numbers.');
+
+  const NAMES = { tuesday:'Tuesday', wednesday:'Wednesday', thursday:'Thursday', other:'Other days' };
+  const series = Object.keys(NAMES).filter(k => S.series && S.series[k]).map(k => {
+    const s = S.series[k];
+    return '<div class="kit-ser"><div class="kit-ser-h">'+NAMES[k]+' <span class="kit-date" style="display:inline">'+s.n+' send'+(s.n>1?'s':'')+' · usually '+fmt(s.medianRecipients)+' people</span></div>'
+      + '<div class="kit-ser-m"><span><b>'+pct(s.openRate)+'</b> open</span><span><b>'+pct(s.clickRate,2)+'</b> click</span><span>'+pct(s.unsubRate,2)+' unsub</span></div></div>';
   }).join('');
-  return '<div class="sec"><h3 class="sec-h">📧 Newsletter (Kit)</h3>'
+
+  const SER = { tuesday:'Tue', wednesday:'Wed', thursday:'Thu', other:'' };
+  const rows = state.kit.slice(0, 12).map(b=>{
+    const o = b.openRate!=null ? b.openRate.toFixed(1)+'%' : '—';
+    const c = b.clickRate!=null ? b.clickRate.toFixed(2)+'%' : '—';
+    const oc = b.openRate==null?'var(--dim)':(b.openRate>=20?'var(--good)':(b.openRate>=12?'var(--mid)':'var(--low)'));
+    const tags = [SER[b.series], b.resend?'resend':'', b.botSuspect?'⚠ bot clicks':''].filter(Boolean).join(' · ');
+    const kc = state.kitClicks && state.kitClicks[b.id];
+    let links = '';
+    if(kc && kc.open){
+      if(kc.loading) links = '<div class="kit-links"><div class="skel" style="height:40px"></div></div>';
+      else if(kc.error) links = '<div class="kit-links" style="color:var(--low)">'+esc(kc.error)+'</div>';
+      else links = '<div class="kit-links">' + (kc.clicks.length ? kc.clicks.slice(0, 8).map(l => '<div class="kit-link"><span>'+fmt(l.clicks)+'</span> '+esc(l.url.replace(/^https?:\/\/(www\.)?/,'').replace(/\?.*$/,''))+'</div>').join('') : 'No link clicks recorded.') + '</div>';
+    }
+    return '<div class="kit-row"><div><div class="kit-subj">'+esc(b.subject)+'</div><span class="kit-date">'+esc(b.date||'')+' '+String(b.hour).padStart(2,'0')+':00 SAST · '+fmt(b.recipients)+' sent'+(tags?' · '+esc(tags):'')+'</span></div>'
+      + '<div class="kit-mets"><span style="color:'+oc+'">'+o+' open</span><span>'+c+' click</span><button class="mini" data-kit-clicks="'+esc(String(b.id))+'" style="padding:4px 9px;">Links</button></div></div>' + links;
+  }).join('');
+  return '<div class="sec">'+H
     + (advice.length ? '<div class="kit-audit">'+advice.map(a=>'<p>'+a+'</p>').join('')+'</div>' : '')
+    + (series ? '<div class="kit-sers">'+series+'</div>' : '')
     + '<div class="kit-list">'+rows+'</div></div>';
 }
 

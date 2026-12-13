@@ -267,7 +267,7 @@ Keep it warm and practical."></textarea>
       <div class="field">
         <label class="lbl">Audience size <span class="opt">— how many people this goes to</span></label>
         <input id="audienceSize" type="number" min="0" step="100" placeholder="e.g. 12 000" />
-        <div class="charhint" id="audienceHint">Pre-flight scores this against your own last 12 months of sends.</div>
+        <div class="charhint" id="audienceHint">Pre-flight scores this against your own recent sends (last 90 days, from Kit).</div>
       </div>
       <div class="field">
         <label class="lbl">Send time <span class="opt">— when it lands</span></label>
@@ -1673,13 +1673,40 @@ function sendBand(n){ return SEND_BENCH.find(b => n <= b.max) || SEND_BENCH[SEND
 // out of the advice entirely — 11h looks like a 39% superstar on four sends and is
 // noise. 05h carries the list (48 sends) and holds up; 14h is the one real warning.
 const SEND_HOURS = { 5:{o:22.8,n:48}, 6:{o:18.3,n:11}, 7:{o:11.6,n:7}, 10:{o:23.2,n:12}, 14:{o:8.7,n:5}, 15:{o:23.6,n:5} };
-const SEND_HOUR_BEST = 5;
+let SEND_HOUR_BEST = 5;
 
 // Resends are a quarter of 2026's entire volume (421k of 1.68M recipients) and return
 // a median 1 179 extra opens for 13 000 extra sends — 9.9% against 23.9% for originals.
 // They are not free: they are the cheapest way to teach a mailbox provider that this
 // sender gets ignored. Worth doing to NON-OPENERS only, never to the full list.
 const RESEND_RE = /^\s*(resend(ing)?\s*[:\-–]|re\s*:)/i;
+
+// LIVE BENCHMARKS (Dec 2026 audit). The tables above are a Jan–Aug 2026 export, and by December they
+// promised 29.9% opens for 15–25k sends that were really getting ~13.6%. On load, Pre-flight swaps
+// in the last 90 days from Kit (GET /api/kit?action=history: originals only, scanner clicks removed).
+// A band or hour with too few recent sends keeps the old figure, and every message says which it is.
+let BENCH_SRC = 'Jan–Aug 2026';
+let RESEND_STATS = { resend: 9.9, original: 23.9, src: 'Jan–Aug 2026' };
+async function loadLiveBenchmarks(){
+  try{
+    const r = await fetch('https://tshephos-lab.vercel.app/api/kit?action=history&days=90');
+    if(!r.ok) return;
+    const d = await r.json(); const S = d && d.summary; if(!S) return;
+    let used = 0;
+    (S.bands || []).forEach((b, i) => {
+      if(b && b.n >= 3 && SEND_BENCH[i]){ Object.assign(SEND_BENCH[i], { n: b.n, open: b.open, opens: b.opens, clicks: b.clicks, live: true }); used++; }
+    });
+    if(used) BENCH_SRC = 'the last 90 days';
+    const hours = S.hours || {};
+    Object.keys(hours).forEach(h => { if(hours[h].n >= 3) SEND_HOURS[h] = { o: hours[h].o, n: hours[h].n, live: true }; });
+    let best = null; Object.keys(SEND_HOURS).forEach(h => { const v = SEND_HOURS[h]; if(v.n >= 5 && (!best || v.o > SEND_HOURS[best].o)) best = h; });
+    if(best != null) SEND_HOUR_BEST = +best;
+    if(S.resends && S.resends.n >= 3 && S.originals && S.originals.n >= 3)
+      RESEND_STATS = { resend: S.resends.medianOpenRate, original: S.originals.medianOpenRate, src: 'the last 90 days' };
+    audienceHint();
+  }catch(_){ /* offline or Kit down: the built-in tables stand */ }
+}
+const bandSrc = (b) => b.live ? b.n + ' sends, last 90 days' : b.n + ' sends, Jan–Aug 2026 (too few recent ones)';
 
 function fmtInt(n){ return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
 function audienceSize(){ const v = parseInt((($('#audienceSize')?$('#audienceSize').value:'')+'').replace(/[^\d]/g,''), 10); return isFinite(v) && v > 0 ? v : 0; }
@@ -1701,14 +1728,20 @@ function audienceSize(){ const v = parseInt((($('#audienceSize')?$('#audienceSiz
 function audienceHint(){
   const el = document.getElementById('audienceHint'); if(!el) return;
   const n = audienceSize();
-  if(!n){ el.textContent = 'Pre-flight scores this against your own last 12 months of sends.'; el.style.color = ''; return; }
+  if(!n){ el.textContent = 'Pre-flight scores this against your own sends from ' + BENCH_SRC + '.'; el.style.color = ''; return; }
   const b = sendBand(n);
   const over = n > SEND_CEILING;
-  el.innerHTML = 'Your ' + esc(b.label) + ' sends open at a median <b>' + b.open.toFixed(1) + '%</b> — about <b>' + fmtInt(n * b.open / 100) + ' opens</b>'
-    + (over ? '. Capping at ' + fmtInt(SEND_CEILING) + ' has historically produced <b>more</b> opens than this.' : '.');
+  const cap = SEND_BENCH[2];
+  const capWins = over && cap.opens != null && cap.opens >= n * b.open / 100;
+  el.innerHTML = 'Your ' + esc(b.label) + ' sends open at a median <b>' + b.open.toFixed(1) + '%</b> — about <b>' + fmtInt(n * b.open / 100) + ' opens</b> (' + esc(bandSrc(b)) + ')'
+    + (!over ? '.' : capWins ? '. A 15–25k send has been getting <b>more</b> opens than this.'
+      : '. That is more opens in total than a 15–25k send (about ' + fmtInt(cap.opens) + '), but at a lower rate, which teaches inboxes to file you lower.');
   el.style.color = over ? 'var(--low)' : 'var(--dim)';
 }
 ['audienceSize','sendHour'].forEach(id => { const el = document.getElementById(id); if(el) el.addEventListener('input', audienceHint); });
+// Relabel the hour picker once live medians arrive (it was filled from the built-in table at load).
+function relabelSendHours(){ const sel = document.getElementById('sendHour'); if(!sel) return; [].forEach.call(sel.options, o => { if(o.value === '') return; const h = +o.value, b = SEND_HOURS[h]; o.textContent = String(h).padStart(2,'0') + 'h00' + (b && b.n >= 5 ? '  · your median ' + b.o.toFixed(1) + '% open (' + b.n + ' sends' + (b.live ? ', last 90 days' : '') + ')' : ''); }); }
+loadLiveBenchmarks().then(relabelSendHours);
 audienceHint();
 
 const SPAMMY = /\b(free money|100% free|act now|winner|congratulations you|risk[- ]free|guarantee[d]?|click here|limited time only|urgent response|make money fast)\b/i;
@@ -1734,28 +1767,33 @@ function preflightRun(){
     const band = sendBand(aud);
     const expected = Math.round(aud * band.open / 100);
     if(aud > SEND_CEILING){
-      const cap = SEND_BENCH[2];   // 15–25k, the band that actually performs
-      add('fail','Audience', fmtInt(aud) + ' recipients. Your 24 sends above 25k opened at a median ' + band.open.toFixed(1)
-        + '% — about ' + fmtInt(expected) + ' opens. Your 15–25k sends produce a median ' + fmtInt(cap.opens) + ' opens and '
-        + cap.clicks + ' clicks on HALF the volume. Going wider here has historically cost you reach, not bought it — segment down to openers first.');
+      const cap = SEND_BENCH[2];   // 15–25k
+      // Say what the numbers say. In the Jan–Aug data a 15–25k send out-opened a full-list blast
+      // outright; by December the blast got more opens in total, just at a much lower rate.
+      const capWins = cap.opens != null && cap.opens >= expected;
+      add('fail','Audience', fmtInt(aud) + ' recipients. Your sends above 25k opened at a median ' + band.open.toFixed(1)
+        + '% (' + bandSrc(band) + ') — about ' + fmtInt(expected) + ' opens. Your 15–25k sends get a median ' + fmtInt(cap.opens) + ' opens and '
+        + fmtInt(cap.clicks) + ' clicks (' + bandSrc(cap) + ')'
+        + (capWins ? ' on half the volume, so going wider costs you reach. Segment down to openers first.'
+          : '. The wider send buys extra opens at a much lower rate, and it carries the most unsubscribes; mailbox providers read that ratio when they decide where your next email lands. Segment down unless this one truly needs everyone.'));
     } else {
       add('ok','Audience', fmtInt(aud) + ' recipients — your ' + band.label + ' band opens at a median ' + band.open.toFixed(1)
-        + '%, so expect around ' + fmtInt(expected) + ' opens. Under the ' + fmtInt(SEND_CEILING) + ' ceiling.');
+        + '% (' + bandSrc(band) + '), so expect around ' + fmtInt(expected) + ' opens. Under the ' + fmtInt(SEND_CEILING) + ' ceiling.');
     }
   }
 
   // ---- RESEND: a quarter of the year's volume, at 9.9% ----
   if(RESEND_RE.test(subject)){
-    add('warn','Resend','This is a resend. Resends open at a median 9.9% against 23.9% for originals, and returned about 1 179 extra opens for 13 000 extra sends. Only worth it to people who did NOT open the original — never to the whole list, and never with the same subject line.');
+    add('warn','Resend','This is a resend. Resends open at a median ' + RESEND_STATS.resend.toFixed(1) + '% against ' + RESEND_STATS.original.toFixed(1) + '% for originals (' + RESEND_STATS.src + '). Only worth it to people who did NOT open the original — never to the whole list, and never with the same subject line.');
   }
 
   // ---- SEND TIME ----
   const hourVal = $('#sendHour') ? $('#sendHour').value : '';
   if(hourVal !== ''){
     const h = parseInt(hourVal, 10), b = SEND_HOURS[h];
-    if(b && b.n >= 5 && b.o < 15) add('warn','Timing', String(h).padStart(2,'0') + 'h00 has a median ' + b.o.toFixed(1) + '% open across ' + b.n + ' of your sends — your 05h00 slot runs at ' + SEND_HOURS[SEND_HOUR_BEST].o.toFixed(1) + '% across ' + SEND_HOURS[SEND_HOUR_BEST].n + '. Move it earlier.');
+    if(b && b.n >= 5 && b.o < 15) add('warn','Timing', String(h).padStart(2,'0') + 'h00 has a median ' + b.o.toFixed(1) + '% open across ' + b.n + ' of your sends — your ' + String(SEND_HOUR_BEST).padStart(2,'0') + 'h00' + ' slot runs at ' + SEND_HOURS[SEND_HOUR_BEST].o.toFixed(1) + '% across ' + SEND_HOURS[SEND_HOUR_BEST].n + '. Move it earlier.');
     else if(b && b.n >= 5) add('ok','Timing', String(h).padStart(2,'0') + 'h00 runs at a median ' + b.o.toFixed(1) + '% open across ' + b.n + ' of your sends.');
-    else add('ok','Timing', String(h).padStart(2,'0') + 'h00 — too few past sends at this hour to judge. Your proven slot is 05h00.');
+    else add('ok','Timing', String(h).padStart(2,'0') + 'h00 — too few past sends at this hour to judge. Your best-proven slot is ' + String(SEND_HOUR_BEST).padStart(2,'0') + 'h00' + '.');
   }
 
   // ---- size: Gmail clips past ~102KB and hides everything below the fold ----
