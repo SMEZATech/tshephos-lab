@@ -948,11 +948,11 @@
         if (cmpVer(info.desktopVersion, cur) <= 0) return; // already current
         var dis = null; try { dis = localStorage.getItem("volt_update_dismissed"); } catch (e) {}
         if (dis === info.desktopVersion) return; // user chose "Later" for this exact version
-        showUpdateBanner(cur, info.desktopVersion, info.download || "", info.notes || "");
+        showUpdateBanner(cur, info.desktopVersion, info.download || "", info.notes || "", /^[a-f0-9]{64}$/i.test(String(info.sha256 || "")) ? String(info.sha256).toLowerCase() : "");
       })
       .catch(function () {});
   }
-  function showUpdateBanner(cur, latest, url, notes) {
+  function showUpdateBanner(cur, latest, url, notes, sha256) {
     // The Friday Roundup nudge is synchronous and this check is async, so on a Friday the nudge always
     // got the (single) bar first and a real update notice was silently dropped. A real update outranks
     // the nudge: take its place. Any other existing bar (another update notice) still wins.
@@ -975,7 +975,7 @@
     bar.innerHTML =
       '<span class="va-ub-txt">✨ ' + esc(BRAND.name) + ' <b>' + esc(latest) + "</b> is available" + (notes ? " — " + esc(notes) : "") + ' <span class="va-ub-cur">(you have ' + esc(cur) + ")</span></span>" +
       '<span class="va-ub-actions">' +
-        (url ? '<a class="va-ub-btn" href="' + esc(trustedDownload(url)) + '" target="_blank" rel="noopener">Download update ↗</a>' : "") +
+        (url ? '<a class="va-ub-btn" href="' + esc(trustedDownload(url)) + '" target="_blank" rel="noopener"' + (sha256 ? ' title="Installer SHA-256 (check it with signing\\verify-installer.ps1 before running): ' + esc(sha256) + '"' : "") + '>Download update ↗</a>' : "") +
         '<button class="va-ub-x" id="va-ub-x">Later</button>' +
       "</span>";
     document.body.appendChild(bar);

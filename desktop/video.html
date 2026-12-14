@@ -864,7 +864,14 @@ async function voltImportLink(url, onMsg){
     else if(m.pct != null) onMsg('Downloading… ' + Math.round(m.pct) + '%' + (m.speed ? ' · ' + m.speed : '') + (m.eta && m.eta !== 'NA' ? ' · ' + m.eta + ' left' : ''), m.pct);
   });
   try{
-    const res = await vn.fetchClip(url);
+    let res = await vn.fetchClip(url);
+    // yt-dlp breaks whenever a site changes. If the shell says its copy is old and the download failed, update it
+    // once (yt-dlp's own updater, official release) and try again instead of blaming the link.
+    if(res && !res.ok && res.ytdlpStale && typeof vn.ytdlpUpdate === 'function'){
+      onMsg('The link importer is out of date — updating it…', null);
+      const up = await vn.ytdlpUpdate();
+      if(up && up.ok) res = await vn.fetchClip(url);
+    }
     if(res && res.unavailable) throw new Error('This build of Volt has no link importer. Update Volt to 1.0.4 or newer.');
     if(!res || !res.ok) throw new Error((res && res.error) || 'Could not download that link.');
     const f = new File([res.bytes], res.name || 'import.mp4', { type:'video/mp4' });
@@ -2984,7 +2991,7 @@ async function fastExport(fileName){
     const res = await window.voltNative.fx.end(id, (fileName ? fileName + '.mp4' : 'sme-short-' + state.format + '.mp4'), pushed);
     _fxSession = null;
     if(res && res.ok){ setStatus('✅ Saved MP4 — ' + res.path + '  (' + pushed + ' frames, ' + res.width + '×' + res.height + ')'); return { ok:true }; }
-    if(res && res.canceled){ setStatus('Export canceled.'); return { ok:false }; }
+    if(res && res.canceled){ setStatus(res.keptAt ? 'Export canceled — the finished video was kept at ' + res.keptAt : 'Export canceled.'); return { ok:false }; }
     throw new Error((res && res.error) || 'Encoding failed.');
   }catch(err){
     if(id && _fxSession){ try{ await window.voltNative.fx.cancel(id); }catch(e){} _fxSession = null; }
