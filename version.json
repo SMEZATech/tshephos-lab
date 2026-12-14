@@ -1,5 +1,7 @@
 {
-  "desktopVersion": "1.0.4",
+  "desktopVersion": "1.0.5",
   "download": "https://github.com/SMEZATech/tshephos-lab/releases/latest",
-  "notes": "paste a YouTube link in SmartClip or Video to bring in a whole talk, plus the 1.0.3 sync fix for huge recordings"
+  "sha256": "5a7c55a0b8564683749b242f1d2b329aab7394e09a3f15cd7ec84bd9e1526014",
+  "size": 300472328,
+  "notes": "security hardening, an updated engine, and captions in the language you actually speak"
 }
