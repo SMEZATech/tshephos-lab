@@ -289,8 +289,19 @@ async function voltImportLink(url, onMsg){
       const up = await vn.ytdlpUpdate();
       if(up && up.ok) res = await vn.fetchClip(url);
     }
+    // YouTube sometimes answers with "Sign in to confirm you're not a bot". It usually clears within seconds
+    // (2026-12-14: 2 of 4 tries hit it, the very next try worked), so retry a few times with a growing pause,
+    // and if it holds, say so in plain words instead of showing yt-dlp's raw error.
+    const botCheck = r => !!(r && !r.ok && /not a bot|sign in to confirm/i.test(r.error || ''));
+    for(let i = 1; i <= 3 && botCheck(res); i++){
+      onMsg('YouTube asked for a quick check. Trying again (' + i + ' of 3)…', null);
+      await new Promise(ok => setTimeout(ok, 4000 * i));
+      res = await vn.fetchClip(url);
+    }
+    if(botCheck(res)) throw new Error('YouTube is holding back downloads from this connection for a moment. Wait a few minutes and try again, or download the video in your browser and choose the file instead.');
     if(res && res.unavailable) throw new Error('This build of Volt has no link importer. Update Volt to 1.0.4 or newer.');
-    if(!res || !res.ok) throw new Error((res && res.error) || 'Could not download that link.');
+    // Anything else: drop yt-dlp's "[site] id:" prefix and its command-line tips, which mean nothing in Volt.
+    if(!res || !res.ok) throw new Error(String((res && res.error) || 'Could not download that link.').replace(/^\[[^\]]+\]\s*[\w-]+:\s*/, '').replace(/\s*(Use --|See\s+https?:)[\s\S]*$/, '').trim() || 'Could not download that link.');
     const f = new File([res.bytes], res.name || 'import.mp4', { type:'video/mp4' });
     if(res.path) f.__voltPath = res.path;    // the shell registered it for disk reads
     f.__voltTitle = res.title || '';
