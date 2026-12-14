@@ -130,6 +130,10 @@
     <a class="tab" href="guide.html">📖 Guide</a>
   </nav>
 
+  <div id="pausedNote" hidden style="margin:0 0 22px;padding:16px 18px;border:1px solid var(--border);border-left:4px solid var(--low);border-radius:12px;background:var(--ink-in,#0D0F15);line-height:1.55;font-size:14px;">
+    <b>Campaign is paused.</b> The one-brief generator stopped working in August and is being rebuilt on the current designs, so it can't build anything right now. Everything it combined still works on its own:
+    <a href="index.html">Copy Lab</a> for ad angles, <a href="studio.html">Studio</a> for the graphics, <a href="email.html">Email</a> for the newsletter and <a href="schedule.html">Schedule</a> for the posts.
+  </div>
   <div class="badge"><span class="dot"></span> One brief → whole campaign</div>
   <h1 class="title">Brief it once.<br><span class="accent">Ship everything.</span></h1>
   <p class="sub" id="campaignSub">Describe the campaign in plain words. <span data-brand-name></span> writes the ad copy, designs the creatives, briefs the newsletter and drafts the posting schedule — all matched, all editable.</p>
@@ -346,6 +350,7 @@ async function renderCreative(cr, scale, fmt){
 // ── The campaign run ──
 let lastCampaign = null;
 async function runCampaign(){
+  if (window.voltCampaignLive !== true) { const n = document.getElementById('pausedNote'); if (n) { n.hidden = false; n.scrollIntoView({ block: 'center' }); } return; }
   const brief = $('#brief').value.trim();
   if (!brief) { toast('Describe the campaign first'); return; }
   const btn = $('#goBtn'); const err = $('#err');
@@ -655,6 +660,17 @@ if (window.voltSession) { pullBrandKit(); loadSaved(); loadBrain(false); }
       if (el) { el.hidden = true; el.dataset.brandOff = '1'; }
     });
   });
+})();
+</script>
+<script>
+// Campaign is switched off in volt-auth.js (CAMPAIGN_LIVE) until its generator is rebuilt: say so, and stop the button.
+(function(){
+  function paused(){
+    if (window.voltCampaignLive === true) return;
+    var n = document.getElementById('pausedNote'); if (n) n.hidden = false;
+    var b = document.getElementById('goBtn'); if (b) { b.disabled = true; b.title = 'Campaign is paused while it is rebuilt'; }
+  }
+  paused();
 })();
 </script>
 </body>

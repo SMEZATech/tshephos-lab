@@ -74,10 +74,10 @@
     // Serv's real 2026 kit (deep purple, plum, gold highlight). Only the marketplace families run on it.
     const brandServ = { primary: '#752561', secondary: '#331354', highlight: '#f6ad55', cta: 'Get Matched', url: 'serv.co.za' };
 
-    // STRICTER contrast for the four Serv 2026 marketplace designs (providers a/d, findpros c/d): every
+    // STRICTER contrast for the Serv 2026 marketplace designs (providers a/d/e/f, findpros c/d/e/f; e/f are the LIVE ones since the December 2026 refresh, a/d and c/d were retired and are kept so they stay clean if brought back): every
     // text, not only >=30px, must clear 4.5:1 (3:1 for large headings), and on a gradient it must clear
     // that against EVERY stop of the gradient, not be skipped. Only a photo/screenshot backdrop is skipped.
-    const MARKET_STRICT = /(providers[\/.][ad]|findpros[\/.][cd])[\/.]/;
+    const MARKET_STRICT = /(providers[\/.][adef]|findpros[\/.][cdef])[\/.]/;
     function strictMarket(trace) {
       const lum = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }).reduce((a, c, k) => a + c * [0.2126, 0.7152, 0.0722][k], 0); };
       const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
@@ -138,7 +138,43 @@
       return null;
     }
 
-    function post(payload) {
+    // REAL FONTS. Every call here used to pass fontBuffers: {}, so the worker drew with fallback fonts while
+    // Studio draws with Oswald/Roboto/Newsreader/Inter/Jakarta: text widths differed and the overflow and
+    // overlap checks judged a layout nobody ships. Load the same set Studio loads (same CSS URL, latin subset),
+    // once. Offline or blocked: fall back to {} and say so, so a run never fails for the network alone.
+    const FONTS_CSS_URL = 'https://fonts.googleapis.com/css2?family=Oswald:wght@500;700;900&family=Roboto:wght@400;500;700;900&family=Newsreader:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap';
+    let _fontsP = null;
+    function realFonts() {
+      if (_fontsP) return _fontsP;
+      _fontsP = (async () => {
+        const out = {};
+        try {
+          const css = await (await fetch(FONTS_CSS_URL)).text();
+          const re = /@font-face\s*{([^}]+)}/g; let m; const jobs = [];
+          while ((m = re.exec(css)) !== null) {
+            const body = m[1];
+            if (!(/unicode-range\s*:\s*U\+0000-00FF/i.test(body) || !/unicode-range/i.test(body))) continue;
+            const fam = body.match(/font-family\s*:\s*['"]?([^;'"]+)['"]?/), wt = body.match(/font-weight\s*:\s*(\d+)/), url = body.match(/src\s*:[^;]*?url\(([^)]+)\)\s*format\(\s*['"]woff2['"]\s*\)/);
+            if (!fam || !wt || !url) continue;
+            const family = fam[1].trim(), weight = wt[1].trim(), key = family + '-' + weight;
+            if (out[key]) continue; out[key] = null;
+            jobs.push(fetch(url[1].trim()).then(r => r.arrayBuffer()).then(buffer => { out[key] = { family, weight, buffer }; }).catch(() => { delete out[key]; }));
+          }
+          await Promise.all(jobs);
+        } catch (_) {}
+        for (const k of Object.keys(out)) if (!out[k]) delete out[k];
+        window.__fontsLoaded = Object.keys(out).length;
+        return out;
+      })();
+      return _fontsP;
+    }
+    async function post(payload) {
+      if (payload && payload.fontBuffers && Object.keys(payload.fontBuffers).length === 0) {
+        const fb = await realFonts(); if (Object.keys(fb).length) payload = Object.assign({}, payload, { fontBuffers: fb });
+      }
+      return postRaw(payload);
+    }
+    function postRaw(payload) {
       return new Promise((resolve, reject) => {
         const t = setTimeout(() => { cleanup(); reject(new Error('timeout 15s')); }, 15000);
         const onMsg = e => { const d = e.data;

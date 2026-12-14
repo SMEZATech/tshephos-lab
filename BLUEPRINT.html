@@ -63,7 +63,7 @@
 <div class="wrap">
 
   <h1>🧭 Volt Blueprint</h1>
-  <p class="sub">The single living, git-tracked source of truth for Volt's current architecture and state — <strong>last touched 2026-12-08</strong> (30 fresh premium designs replace every older direction; Christmas touch on emails; see the Change log).</p>
+  <p class="sub">The single living, git-tracked source of truth for Volt's current architecture and state — <strong>last touched 2026-12-14</strong> (30 fresh premium designs replace every older direction; Christmas touch on emails; see the Change log).</p>
 
   <div class="rule">
     <h2>📌 The rule</h2>
@@ -113,7 +113,7 @@ diff volt-desktop/app/&lt;asset&gt;.js tshephos-lab/&lt;asset&gt;.js     # expec
     <tr><th>Tool</th><th>Page(s)</th><th>What it does</th></tr>
     <tr><td>✦ Create</td><td><code>home.html</code></td><td>Goal-oriented hub: quick-starts, the full module grid, live Recent projects and a 🧠 brain-learned tip.</td></tr>
     <tr><td>✍️ Copy</td><td><code>index.html</code></td><td>AI ad-copy engine — generates and scores ad angles (hook, clarity, urgency) from an offer brief.</td></tr>
-    <tr><td>⚡ Campaign</td><td><code>campaign.html</code></td><td>"One brief in, a campaign out" — fans a single brief into a multi-surface campaign package.</td></tr>
+    <tr><td>⚡ Campaign</td><td><code>campaign.html</code></td><td>"One brief in, a campaign out" — <b>PAUSED (2026-12-14)</b>: hidden from the rail, its generator is not wired up. See the change log.</td></tr>
     <tr><td>🎨 Studio</td><td><code>studio.html</code> + <code>studio-engine.js</code></td><td>Canvas graphic-design engine. Creative mode (free layout) plus premium content families: funding, solutions, newsletter, resources, marketplace (providers/findpros), podcast, merch, feature story, founder focus, <strong>contributor (Written by)</strong>, roundup, SME Hub, glossary, webinar (see note below — not an exhaustive list; several families landed between BLUEPRINT updates and haven't all been individually verified here).</td></tr>
     <tr><td>🖌️ Freeform</td><td><code>freeform.html</code></td><td>Fabric.js layered canvas editor — text/shapes/images, brand swatches, AI background removal (<code>@imgly/background-removal</code>, in-browser), AI image generation.</td></tr>
     <tr><td>🎬 Video</td><td><code>video.html</code></td><td>Short-form video editor/exporter. Per-template intro/outro cards (webinar, podcast short, Q&amp;A, <strong>Funding Summit</strong> — SME Funding Summit event package: title card → wipe → speaker card, red-box sans captions, FUNDING/SUMMIT outro over the clip's blurred last frame, Summit mark embedded as data URI; added 2026-10-22, freeform), captions, hook overlay, MP4/WebM export.</td></tr>
@@ -203,6 +203,10 @@ diff volt-desktop/app/&lt;asset&gt;.js tshephos-lab/&lt;asset&gt;.js     # expec
   </div>
 
   <h2>Change log</h2>
+  <div class="log-entry">
+    <span class="log-date">2026-12-14</span>
+    <b>Audit phases C (rest) and D.</b> <b>Email</b>: <code>GET /api/kit?action=history&amp;days=90</code> returns completed sends with SAST weekday/hour, a resend flag and a scanner-click flag, plus a recipient-weighted summary (originals, resends, Tue/Wed/Thu, size bands, hour medians; cached 15 min; <code>?action=clicks&amp;id=</code> gives one send's links). Pre-flight swaps its stale Jan–Aug benchmark tables for it when a band or hour has 3+ recent sends and names the source in every message; Stats' newsletter section is weighted, split by series, two-decimal and bot-flagged. <b>Campaign is paused</b>: <code>CAMPAIGN_LIVE = false</code> in <code>volt-auth.js</code> removes it from the rail and palette and the page says so (the <code>/api/generate</code> campaign task answers 501 since August); flip the switch once the handler is rebuilt on the live directions. <b>Video captions</b> have a spoken-language picker (the on-device model is used only for English, anything else goes to the cloud and auto-detects) instead of a hard-coded <code>en</code>. <b>Render checks</b> now load Studio's real fonts (<code>smoke.html</code> <code>realFonts()</code>, falls back to none offline), which immediately found the Classic/Navy/Festive landscape headline sitting 25 px under the logo (fixed: gap 24 to 44); the strict Serv contrast check now covers the live <code>providers</code> e/f and <code>findpros</code> e/f. The festive-ended note is keyed per season. Rail guard still requires every routable page in <code>RAIL_TILES</code>; Campaign is filtered out after it on purpose.
+  </div>
   <div class="log-entry">
     <span class="log-date">2026-12-12</span>
     <b>Platform audit (December).</b> Six independent read-only reviews plus live measurements; the report is private (not in this repo). Sanitised objectives, in order: <b>A</b> close the doors (sign-in trust, stop serving internal files, owner-only reads, deploys gated on CI); <b>B</b> a scheduler you can trust (5-minute trigger, failures fail loudly, heartbeat, Facebook/TikTok set-up); <b>C</b> emails that reach the right audience and render right (default audience, legacy template inlining, live pre-flight benchmarks, honest Stats); <b>D</b> every screen honest (Campaign status, captions in the speaker&rsquo;s language, Studio guardrails, docs); <b>E</b> survive a bad day (error log, backups, spend controls, database policies, browser hardening); <b>F</b> desktop 1.0.5; <b>G</b> commercial readiness (gated on A&ndash;E). Corrections to this file: Campaign generation currently returns &ldquo;not wired up&rdquo; (since 2026-08-13), and Facebook/TikTok scheduling needs its queue tables created before it runs.

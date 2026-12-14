@@ -434,6 +434,12 @@
 
       <div class="blk">
         <label class="lbl"><span class="num">10</span>Auto-captions <span class="opt">the good part</span></label>
+        <label class="lbl" for="capLang" style="margin-bottom:4px;">Spoken language</label>
+        <select id="capLang" style="width:100%; margin-bottom:10px;" title="English is transcribed on your device. Anything else goes to the cloud service, which can detect the language (and handles English mixed with isiZulu, Setswana, Afrikaans and others far better).">
+          <option value="en">English (fast, on your device)</option>
+          <option value="">Auto-detect (mixed or other languages)</option>
+          <option value="af">Afrikaans</option>
+        </select>
         <button class="mini" id="capBtn" style="width:100%; padding:13px; font-size:13px;" disabled>✨ Generate captions</button>
         <div id="capStatus" class="capstatus"></div>
         <div id="capToggleRow" style="display:none; margin-top:12px;">
@@ -3193,10 +3199,17 @@ async function generateCaptions(){
     try{ videoEl.currentTime = state.trimStart; }catch(e){}
   }
 }
+(function(){ try{ const el = document.getElementById('capLang'), v = localStorage.getItem('volt_cap_lang'); if(el && v !== null && [].some.call(el.options, o => o.value === v)) el.value = v; }catch(_){} })();
 // Transcribe the captured speech-only clip. On desktop, try local whisper.cpp first
 // (instant, offline, no per-minute cost); fall back to the Groq cloud service otherwise.
 async function transcribeAudio(blob){
-  if(window.voltNative && typeof window.voltNative.transcribe === 'function'){
+  // Spoken language. The device's whisper model is English-only (.en), so it is used ONLY for English;
+  // everything else goes to the cloud service, which auto-detects. Forcing 'en' on Afrikaans or isiZulu
+  // speech produced confident English-looking nonsense captions.
+  const capLangEl = document.getElementById('capLang');
+  const lang = capLangEl ? capLangEl.value : 'en';
+  try{ localStorage.setItem('volt_cap_lang', lang); }catch(_){}
+  if(lang === 'en' && window.voltNative && typeof window.voltNative.transcribe === 'function'){
     try{
       setCapStatus('Transcribing on your device…', 'busy');
       const buf = await blob.arrayBuffer();
@@ -3213,7 +3226,7 @@ async function transcribeAudio(blob){
   const r = await fetch('https://tshephos-lab.vercel.app/api/transcribe', {
     method:'POST',
     headers:{ 'Content-Type':'application/json' },
-    body: JSON.stringify({ audio:b64, mime:'audio/webm', language:'en' })
+    body: JSON.stringify({ audio:b64, mime:'audio/webm', language: lang })
   });
   let data={}; try{ data = await r.json(); }catch(_){ throw new Error('Could not reach the caption service.'); }
   if(r.status===503 && data.error==='NOT_CONFIGURED') throw new Error('Captions need a Groq key — add GROQ_API_KEY in Vercel, then redeploy.');

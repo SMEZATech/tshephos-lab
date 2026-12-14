@@ -580,7 +580,9 @@ const Layouts = {
 
         const footerH = s.showFooter ? 80 : 0;
         const footerY = contentY + contentH - pad - pSafeB() - footerH;
-        const titleTop = innerY + headerH + 24;
+        // 44, not 24: with the real Oswald the vertically-centred headline landed 25px under the logo on landscape (the
+        // render check wants 34). Found when the render suite started loading Studio's real fonts (Dec 2026 audit).
+        const titleTop = innerY + headerH + 44;
         const titleBoxH = footerY - titleTop - 24;
 
         const ceilingBase = isLand ? 65 : (s.format === 'portrait' ? 95 : 80);

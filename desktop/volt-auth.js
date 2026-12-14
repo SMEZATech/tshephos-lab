@@ -808,6 +808,14 @@
   // fonts). Volt's brand kit lives inside Studio, so Volt's rail must not link to it — it did, and
   // Volt users landed on a Vantly screen.
   if (BRAND === BRANDS.volt) RAIL_TILES = RAIL_TILES.filter(function (g) { return g.h !== "Settings"; });
+  // CAMPAIGN IS OFF. /api/generate answers 501 "isn't wired up yet" for task=campaign (since 2026-08-13, commit
+  // 0f22323) and the old creative spec only knew directions that are now retired, so the page promised a
+  // campaign in 20 seconds and delivered an error. It stays out of the rail and the command palette (and
+  // campaign.html says so) until the generator is rebuilt on the live directions. To turn it back on:
+  // rebuild the handler in api/generate.js, then set this to true. One switch, three places.
+  var CAMPAIGN_LIVE = false;
+  window.voltCampaignLive = CAMPAIGN_LIVE;
+  if (!CAMPAIGN_LIVE) RAIL_TILES = RAIL_TILES.map(function (g) { return { h: g.h, items: g.items.filter(function (it) { return it.href !== "campaign.html"; }) }; });
   /* ---------- "Get the desktop app" (web only) ---------- */
   // The desktop shell is a Windows installer published as a public GitHub release. version.json
   // (the same file that drives the in-app "update available" bar) carries the current download
@@ -1504,6 +1512,7 @@
       { t: "Video", s: "Make a short", e: "🎬", href: "video.html" },
       { t: "Guide", s: "How to use " + BRAND.name, e: "📖", href: "guide.html" }
     ];
+    if (!CAMPAIGN_LIVE) tools = tools.filter(function (x) { return x.href !== "campaign.html"; });
     var here = (location.pathname.split("/").pop() || "index.html").toLowerCase();
     if (isStudioOnly()) tools = tools.filter(function (x) { return x.href === "studio.html"; });
     var cmds = tools.filter(function (x) { return x.href.toLowerCase() !== here; })
@@ -1784,17 +1793,23 @@
     if (!s || !s.themes) return;
     var seen = {};
     try { seen = JSON.parse(localStorage.getItem(RETIRE_SEEN) || "{}"); } catch (e) {}
-    var fresh = Object.keys(s.themes).filter(function (k) { return s.themes[k] === false && !seen[k]; });
+    // The festive flag is per SEASON (next Christmas must get its own note), the others are per look.
+    var festKey = "festive:" + FESTIVE_SEASON.id;
+    var fresh = Object.keys(s.themes).filter(function (k) { return s.themes[k] === false && !(k === "festive" ? seen[festKey] : seen[k]); });
     // The Festive look resting is the SEASON ending, not a refresh: it gets its own note, once, and only in a
     // browser that had it live (see festiveOn). Anyone else just never sees it.
     var xmasOver = fresh.indexOf("festive") >= 0;
     if (xmasOver) {
       fresh = fresh.filter(function (k) { return k !== "festive"; });
-      seen.festive = Date.now();
+      // Switched off by the owner while the season is still running: not the season ending, so do not use
+      // up the note. It shows (once) when the season really is over.
+      if (festiveInSeason()) { if (!fresh.length) return; } else {
+      seen[festKey] = Date.now();
       try { localStorage.setItem(RETIRE_SEEN, JSON.stringify(seen)); } catch (e) {}
       var hadIt = false;
       try { hadIt = !!localStorage.getItem("volt_festive_seen_" + FESTIVE_SEASON.id); } catch (e) {}
       if (!fresh.length) { if (hadIt && !festiveInSeason()) seasonOverNote(); return; }
+      }
     }
     if (!fresh.length) return;
     var k = fresh[0], meta = RETIRE_LABEL[k] || { n: k, why: "that design", to: "another design" };
