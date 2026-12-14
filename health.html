@@ -249,6 +249,16 @@ function sessionReady(){
     if (s.overdue) return { warn:true, detail: s.overdue + ' post(s) overdue, oldest ' + s.oldestOverdueMinutes + ' min, ' + ran + ' — the external publisher trigger may not be running' };
     return { detail: ran + ' · nothing overdue or stuck' + (s.errors24h ? ' · ' + s.errors24h + ' failed post(s) in the last 24h (see Schedule)' : '') };
   }, { skipWhy:'needs sign-in' }));
+  // E1 (Dec 2026 audit): every unhandled exception and 5xx the API answers is recorded (sql/errors.sql). Owner-only.
+  reads.push(await check('api · recent errors', async () => {
+    if (!signedIn()) return 'SKIP';
+    let d; try { d = await api('/queuehealth?errors=1'); } catch(e){ if (/403/.test(e.message)) return 'SKIP'; throw e; }
+    if (!d.tableReady) return { warn:true, detail:'error log not set up — run sql/errors.sql in Supabase (errors still appear in the Vercel function log)' };
+    const day = (d.errors||[]).filter(x => Date.now() - new Date(x.at).getTime() < 864e5);
+    if (!day.length) return { detail:'no API errors in the last 24 hours' };
+    const by = {}; day.forEach(x => { by[x.endpoint] = (by[x.endpoint]||0) + 1; });
+    return { warn:true, detail: day.length + ' API error(s) in 24h — ' + Object.keys(by).map(k => k + ' ×' + by[k]).join(', ') + ' · latest: ' + (day[0].message || ('HTTP ' + day[0].status)).slice(0,120) };
+  }, { skipWhy:'owner only' }));
   reads.push(await check('postiz · channels', async () => {
     if (!signedIn()) return 'SKIP';
     const d = await api('/postiz?action=channels');

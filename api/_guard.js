@@ -9,6 +9,7 @@
 //   UPSTASH_REDIS_REST_URL    and    UPSTASH_REDIS_REST_TOKEN
 // in Vercel → Settings → Environment Variables, then redeploy.
 
+import "./_fetch.js";   // default timeout for every outbound call (Dec 2026 audit)
 import crypto from "crypto";
 
 const ALLOWED_HEADERS =

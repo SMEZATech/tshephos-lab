@@ -21,6 +21,12 @@ const DEFAULT_ORDER = ["gemini", "gemini2", "groq", "cerebras", "mistral", "open
 
 function hdr(req, name) { try { return req && req.headers && req.headers[name] ? String(req.headers[name]).trim() : ""; } catch (e) { return ""; } }
 
+// PAID PROVIDERS ARE OFF unless someone says otherwise (Dec 2026 audit, E3; the no-paid-services rule). A
+// server-side OpenAI or Claude key in Vercel is ignored unless ALLOW_PAID_AI=1, so a key added for a test
+// can never quietly become the bill. A key a person pastes into the app themselves (x-openai-key,
+// x-claude-key) is THEIR account and still works.
+const paidAllowed = () => process.env.ALLOW_PAID_AI === "1";
+
 function resolveLlmKeys(req) {
   return {
     gemini:     hdr(req, "x-gemini-key")     || process.env.GEMINI_API_KEY     || "",
@@ -29,8 +35,8 @@ function resolveLlmKeys(req) {
     cerebras:   hdr(req, "x-cerebras-key")   || process.env.CEREBRAS_API_KEY   || "",
     openrouter: hdr(req, "x-openrouter-key") || process.env.OPENROUTER_API_KEY || "",
     mistral:    hdr(req, "x-mistral-key")    || process.env.MISTRAL_API_KEY    || "",
-    openai:     hdr(req, "x-openai-key")     || process.env.OPENAI_API_KEY     || "",
-    claude:     hdr(req, "x-claude-key")     || process.env.CLAUDE_API_KEY     || "",
+    openai:     hdr(req, "x-openai-key")     || (paidAllowed() ? process.env.OPENAI_API_KEY : "") || "",
+    claude:     hdr(req, "x-claude-key")     || (paidAllowed() ? process.env.CLAUDE_API_KEY : "") || "",
   };
 }
 

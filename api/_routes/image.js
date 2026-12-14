@@ -37,7 +37,9 @@ export default async function handler(req, res) {
 
     if (await meter(req, res, { kind: "image" })) return; // count usage (won't block unless BILLING_ENFORCE=1)
 
-    const override = process.env.IMAGE_MODEL || "";
+    // Imagen is PAID. IMAGE_MODEL=imagen-* is ignored unless ALLOW_PAID_AI=1 (Dec 2026 audit, E3).
+    let override = process.env.IMAGE_MODEL || "";
+    if (/imagen/i.test(override) && process.env.ALLOW_PAID_AI !== "1") override = "";
 
     // ---- Paid Imagen path (only when explicitly configured) ----
     if (/imagen/i.test(override)) {

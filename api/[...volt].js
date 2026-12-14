@@ -34,8 +34,10 @@ import queuehealth from "./_routes/queuehealth.js";
 import rebrand from "./_routes/rebrand.js";
 import access from "./_routes/access.js";
 import drain from "./_routes/drain.js";
+import cspreport from "./_routes/cspreport.js";
+import { logError } from "./_errlog.js";
 
-const ROUTES = { kit, image, upload, scrape, assets, billing, paystack, brain, instagram, facebook, tiktok, mcp, copyuse, queuehealth, rebrand, access, drain };
+const ROUTES = { kit, image, upload, scrape, assets, billing, paystack, brain, instagram, facebook, tiktok, mcp, copyuse, queuehealth, rebrand, access, drain, cspreport };
 
 // Resolve the endpoint name (e.g. "kit" for /api/kit). Vercel is SUPPOSED to expose the catch-all
 // segments under the filename's param (req.query.volt), but for plain (non-Next) Node functions it
@@ -64,5 +66,15 @@ export default async function handler(req, res) {
   }
   // Each handler still owns its own auth, CORS and rate limit (they all start with blocked() or
   // setCors()), so routing deliberately adds no policy of its own — one place to reason about it.
-  return fn(req, res);
+  // E1 (Dec 2026 audit): a route that throws used to surface as a bare platform 500 nobody was told about.
+  // Catch it, record it (free: volt_errors + the function log), and answer in Volt's own words. A route
+  // that answers 5xx by itself is recorded too, once the response is finished.
+  let logged = false;
+  res.once && res.once("finish", () => { if (!logged && res.statusCode >= 500) logError(name, res.statusCode, null); });
+  try { return await fn(req, res); }
+  catch (e) {
+    logged = true;
+    await logError(name, 500, e);
+    if (!res.headersSent) return res.status(500).json({ error: "Something went wrong on our side. It has been logged — try again in a moment.", code: "INTERNAL" });
+  }
 }
