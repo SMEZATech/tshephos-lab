@@ -1,6 +1,15 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    { "source": "/vantly", "has": [{ "type": "host", "value": "tshephos-lab.vercel.app" }], "destination": "https://vantly-xi.vercel.app/vantly", "permanent": false },
+    { "source": "/privacy", "has": [{ "type": "host", "value": "tshephos-lab.vercel.app" }], "destination": "https://vantly-xi.vercel.app/privacy", "permanent": false },
+    { "source": "/terms", "has": [{ "type": "host", "value": "tshephos-lab.vercel.app" }], "destination": "https://vantly-xi.vercel.app/terms", "permanent": false },
+    { "source": "/signup", "has": [{ "type": "host", "value": "tshephos-lab.vercel.app" }], "destination": "https://vantly-xi.vercel.app/signup", "permanent": false },
+    { "source": "/about", "has": [{ "type": "host", "value": "tshephos-lab.vercel.app" }], "destination": "https://vantly-xi.vercel.app/about", "permanent": false },
+    { "source": "/contact", "has": [{ "type": "host", "value": "tshephos-lab.vercel.app" }], "destination": "https://vantly-xi.vercel.app/contact", "permanent": false },
+    { "source": "/brand-kit", "has": [{ "type": "host", "value": "tshephos-lab.vercel.app" }], "destination": "https://vantly-xi.vercel.app/brand-kit", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/(.*)",
