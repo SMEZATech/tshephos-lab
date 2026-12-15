@@ -88,6 +88,41 @@ async function blobToBitmap(blob) {
     catch (err) { return null; }
 }
 
+// A minimal PDF writer: one JPEG per page, embedded untouched (DCTDecode), so a carousel ships as a
+// LinkedIn document post with no PDF library (free, nothing extra to load in the worker). pages:
+// [{ jpg: Uint8Array, w, h }] in pixels; the page is the slide's logical size in points (1080 px → 1080 pt
+// reads as 15 in, which LinkedIn and every viewer simply fit to the screen).
+function jpegPagesToPdf(pages, ptW, ptH) {
+    const enc = (s) => { const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255; return a; };
+    const parts = [], offs = [];
+    let len = 0;
+    const push = (u) => { parts.push(u); len += u.length; };
+    const obj = (n, head, stream) => {
+        offs[n] = len;
+        push(enc(n + ' 0 obj\n' + head + (stream ? '\nstream\n' : '\nendobj\n')));
+        if (stream) { push(stream); push(enc('\nendstream\nendobj\n')); }
+    };
+    push(enc('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'));
+    const n = pages.length, kids = [];
+    for (let i = 0; i < n; i++) kids.push((3 + i * 3) + ' 0 R');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Count ' + n + ' /Kids [' + kids.join(' ') + '] >>');
+    pages.forEach((p, i) => {
+        const pg = 3 + i * 3, ct = pg + 1, im = pg + 2;
+        obj(pg, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + ptW + ' ' + ptH + '] /Resources << /XObject << /Im' + i + ' ' + im + ' 0 R >> >> /Contents ' + ct + ' 0 R >>');
+        const draw = enc('q ' + ptW + ' 0 0 ' + ptH + ' 0 0 cm /Im' + i + ' Do Q');
+        obj(ct, '<< /Length ' + draw.length + ' >>', draw);
+        obj(im, '<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + p.jpg.length + ' >>', p.jpg);
+    });
+    const total = 3 + n * 3, xref = len;
+    let x = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+    for (let k = 1; k < total; k++) x += String(offs[k]).padStart(10, '0') + ' 00000 n \n';
+    push(enc(x + 'trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n'));
+    const out = new Uint8Array(len); let o = 0;   // bytes, not a Blob: JSZip takes these directly in the worker
+    parts.forEach(u => { out.set(u, o); o += u.length; });
+    return out;
+}
+
 // ============ D. CANVAS RENDERER ENGINE ============
 class CanvasRenderer {
     constructor(logicalW, logicalH, scale) {
@@ -5448,6 +5483,562 @@ function fzWb_posterWide(r, v, a, P) {
     if (urlOn) r.drawLines([String(v.url)], { family: 'Roboto', weight: '500', size: 18 }, ix, iy + btnH + 22, iw, { color: B.url });
 }
 
+// ============ F4. STAGE NOTES — one talk, turned into a carousel (December 2026) ============
+// A content family for conference talks whose footage is mostly a projector screen (Funding Summit 2026),
+// so Shorts don't work but the talk's best points do. Approved design: volt-desktop/summit-carousel-darlene/
+// (carousel.html is the reference, png/ the pixel target). Each slide TYPE is a direction of the
+// `stagenotes` family, registered on FRESH like the December designs, so preview, export, the render
+// rulebook and the smoke suite all treat a Stage Notes slide exactly like any other premium design.
+// studio.html strings the slides into one deck and passes the deck facts in with the values:
+//   v._no / v._total   this slide's position ("02 / 13"; omitted = no page number)
+//   v._seg             the series name from the cover (default "Stage Notes"), shown in every footer
+// Copy marks: [phrase] = the marker block in a headline or quote, **phrase** = bold in body text.
+// Colours come from the Brand Kit (mpPal / pSolid): SME South Africa gives the approved navy ramp and
+// red marker; another brand still renders legibly.
+function snPal() {
+    const P = mpPal(), deep = P.deep;
+    const hl = pSolid(deep, PC.red, P.plum);                       // the marker block + accent squares
+    const glow = !pIsLight(hl.fill) ? hl.fill : P.plum;
+    return {
+        P, deep, hl, glow,
+        top: mpMix(deep, '#1e6f96', 0.17),                           // SME: #0d374c (reference #0d3a50)
+        bot: mpMix(deep, '#000000', 0.36),                           // SME: #061c27 (reference #061c29)
+        ink: '#ffffff',
+        sub: mpReadable(mpMix('#ffffff', deep, 0.15), [deep], 7),
+        muted: mpReadable(mpMix('#ffffff', deep, 0.42), [deep], 4.5),
+        card: mpMix(deep, '#ffffff', 0.07),                          // rows, charts, nodes (solid, so checkable)
+        card2: mpMix(deep, '#ffffff', 0.13),                         // icon tiles
+        good: '#2fa77f', bad: hl.fill,
+        goodText: mpReadable('#5fe0b3', [mpMix(deep, '#ffffff', 0.07)], 4.5),
+        badText: mpReadable('#ff8f8f', [mpMix(deep, '#ffffff', 0.07)], 4.5)
+    };
+}
+function snRgba(hex, a) { const n = mpHex(hex) || 0; return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
+// Units: every size in the reference is for a 1080-wide canvas. Landscape (1200x628) is height-bound.
+function snU(r) { return r.w > r.h * 1.2 ? r.h / 1080 : r.w / 1080; }
+function snMargin(r, U) { return r.w > r.h * 1.2 ? Math.round(64 * (r.h / 628)) : Math.round(84 * U); }
+const SN_GOOD = /^(ready|yes|done|ok|visible|good|steady|✓|✔)$/i;
+
+// ---- rich text ------------------------------------------------------------------------------------
+// Words with a flag (inside [..] for 'hl', inside **..** for 'b') and whether a space came before them,
+// so "[discipline]," keeps its comma glued on. Each run is drawn with drawLines, so it is traced.
+function snParse(text, mode) {
+    const s = String(text || '').replace(mode === 'hl' ? /\*\*/g : /[\[\]]/g, '').replace(/\s+/g, ' ').trim(), out = [];
+    let on = false, cur = '', curOn = false, sp = false, nextSp = false;
+    const push = () => { if (cur) out.push({ w: cur, on: curOn, sp: sp }); cur = ''; };
+    for (let i = 0; i < s.length; i++) {
+        const c = s[i];
+        const mark = mode === 'hl' ? (c === '[' || c === ']') : (c === '*' && s[i + 1] === '*');
+        if (mark) { push(); if (mode === 'hl') on = c === '['; else { on = !on; i++; } continue; }
+        if (c === ' ') { push(); nextSp = true; continue; }
+        if (!cur) { curOn = on; sp = out.length ? nextSp : false; nextSp = false; }
+        cur += c;
+    }
+    push();
+    return out;
+}
+function snLayout(r, toks, mode, font, bold, size, w) {
+    const F = Object.assign({}, font, { size }), B = Object.assign({}, bold || font, { size });
+    const pad = mode === 'hl' ? Math.round(size * 0.13) : 0;
+    const spW = r.textWidth(' ', F);
+    const lines = []; let line = [], x = 0;
+    toks.forEach(t => {
+        const f = (mode === 'b' && t.on) ? B : F;
+        const ww = r.textWidth(t.w, f);
+        const prev = line[line.length - 1];
+        const runEdge = mode === 'hl' && prev && prev.on !== t.on ? pad : 0;      // a block boundary
+        let nx = line.length ? x + (t.sp ? spW : 0) + runEdge : (mode === 'hl' && t.on ? pad : 0);
+        if (line.length && t.sp && nx + ww + (mode === 'hl' && t.on ? pad : 0) > w) {
+            lines.push(line); line = []; nx = mode === 'hl' && t.on ? pad : 0;
+        }
+        line.push({ w: t.w, on: t.on, sp: t.sp, x: nx, ww, f });
+        x = nx + ww;
+    });
+    if (line.length) lines.push(line);
+    let widest = 0;
+    lines.forEach(l => { const e = l[l.length - 1]; widest = Math.max(widest, e.x + e.ww + (mode === 'hl' && e.on ? pad : 0)); });
+    return { lines, pad, size, widest };
+}
+// Draw a laid-out block at (x, y). Highlight blocks go down FIRST (text on a block is never "occluded").
+function snDrawRich(r, L, x, y, lh, color, boldColor, hlFill, hlOn, role) {
+    const S = L.size, step = S * lh;
+    L.lines.forEach((line, li) => {
+        const ly = y + li * step;
+        // group into runs of the same flag (and font)
+        const runs = [];
+        line.forEach(t => {
+            const last = runs[runs.length - 1];
+            if (last && last.on === t.on && last.f === t.f) { last.text += (t.sp ? ' ' : '') + t.w; last.end = t.x + t.ww; }
+            else runs.push({ on: t.on, f: t.f, text: t.w, x: t.x, end: t.x + t.ww });
+        });
+        runs.forEach(rn => {
+            if (hlFill && rn.on) r.rect(x + rn.x - L.pad, ly + S * 0.02, rn.end - rn.x + L.pad * 2, S * 1.1, hlFill);
+        });
+        const draw = () => runs.forEach(rn => r.drawLines([rn.text], rn.f, x + rn.x, ly + (hlFill ? S * 0.07 : 0), 0, { color: rn.on ? (hlFill ? hlOn : boldColor) : color }));
+        if (role) r.as(role, draw); else draw();
+    });
+    return L.lines.length * step;
+}
+// The largest size (<= max) at which the text fits w (and maxLines, when given).
+function snFit(r, text, mode, font, bold, max, min, w, maxLines) {
+    const toks = snParse(text, mode);
+    let s = Math.max(min, Math.round(max)), L = snLayout(r, toks, mode, font, bold, s, w);
+    while (s > min && (L.widest > w || (maxLines && L.lines.length > maxLines))) { s = Math.max(min, s - Math.max(1, Math.round(s * 0.05))); L = snLayout(r, toks, mode, font, bold, s, w); }
+    return L;
+}
+const SN_HEAD = { family: 'Oswald', weight: '700' };
+const SN_BODY = { family: 'Roboto', weight: '400' }, SN_BOLD = { family: 'Roboto', weight: '700' };
+
+// ---- the frame: background, top bar, footer --------------------------------------------------------
+function snBackground(r, C, glowAt, glowA, dots) {
+    const W = r.w, H = r.h;
+    r.linearGradient(0, 0, W, H, [[0, C.top], [0.45, C.deep], [1, C.bot]], 'bottom');
+    const g = glowAt || { x: W * 1.05, y: H * 1.08 };
+    const R = Math.max(W, H) * 0.62;
+    r.radialGlow(g.x, g.y, R, snRgba(C.glow, glowA || 0.75), snRgba(C.glow, 0));
+    if (dots !== false) {                       // a faint dot grid fading out by 65% of the height (not traced: texture)
+        const c = r.ctx, step = 44 * snU(r), lim = H * 0.65;
+        c.save();
+        for (let y = step / 2; y < lim; y += step) {
+            c.fillStyle = 'rgba(255,255,255,' + (0.07 * (1 - y / lim)).toFixed(3) + ')';
+            for (let x = step / 2; x < W; x += step) { c.beginPath(); c.arc(x, y, 2.2 * snU(r), 0, Math.PI * 2); c.fill(); }
+        }
+        c.restore();
+    }
+}
+// The outlined tip number in the bottom-right corner (texture, not copy: drawn untraced).
+function snGhost(r, digits) {
+    const d = String(digits || '').match(/\d+/); if (!d) return;
+    const c = r.ctx, U = snU(r), size = Math.round(700 * U);
+    c.save();
+    c.font = 'normal 700 ' + size + 'px "Oswald", sans-serif';
+    c.textBaseline = 'top';
+    c.strokeStyle = 'rgba(255,255,255,0.07)'; c.lineWidth = 3 * U;
+    const t = String(parseInt(d[0], 10)), tw = c.measureText(t).width;
+    c.strokeText(t, r.w + 30 * U - tw, r.h - size + 190 * U - size * 0.1);
+    c.restore();
+}
+function snTop(r, v, a, C, U, cover) {
+    const M = snMargin(r, U), y = pSafeT() + Math.round(70 * U), lh = Math.round(90 * U);
+    const lg = a.logoW || a.logoC;
+    let logoW = 0;
+    if (lg) { logoW = Math.min(lh * (lg.width / lg.height), r.w * 0.42); r.drawContain(lg, M, y, logoW, lh, {}); }
+    const fs = Math.round(28 * U), right = r.w - M;
+    if (cover) {
+        const seg = String(v.seg || v._seg || '').toUpperCase().trim();
+        if (seg) {
+            const f = { family: 'Oswald', weight: '700', size: fs }, tr = Math.round(fs * 0.18);
+            const tw = mpTrack(r, tr, () => r.textWidth(seg, f)), px = Math.round(14 * U), py = Math.round(7 * U);
+            const bw = Math.min(tw + px * 2, r.w - M * 2 - logoW - 30 * U), by = y + (lh - fs - py * 2) / 2;
+            r.rect(right - bw, by, bw, fs + py * 2, C.hl.fill);
+            mpTrack(r, tr, () => r.drawLines([seg], f, right - bw + px, by + py, bw - px * 2, { color: C.hl.on }));
+        }
+    } else if (v._no) {
+        const f1 = { family: 'Oswald', weight: '700', size: fs }, f2 = { family: 'Oswald', weight: '500', size: fs };
+        const a1 = String(v._no).padStart(2, '0'), a2 = v._total ? '  /  ' + v._total : '';
+        const w2 = a2 ? mpTrack(r, 3, () => r.textWidth(a2, f2)) : 0, w1 = mpTrack(r, 3, () => r.textWidth(a1, f1));
+        const ty = y + (lh - fs) / 2;
+        mpTrack(r, 3, () => r.drawLines([a1], f1, right - w2 - w1, ty, 0, { color: C.ink }));
+        if (a2) mpTrack(r, 3, () => r.drawLines([a2], f2, right - w2, ty, 0, { color: C.muted }));
+    }
+    return y + lh;
+}
+// Footer: a label on the left; the red arrow square (optionally with SWIPE) or a second label on the right.
+function snFoot(r, C, U, left, opts) {
+    opts = opts || {};
+    const M = snMargin(r, U), sq = Math.round(74 * U), y = r.h - pSafeB() - Math.round(70 * U) - sq;
+    const f = { family: 'Oswald', weight: '500', size: Math.round(26 * U) }, tr = Math.round(3 * U);
+    const ty = y + (sq - f.size) / 2;
+    const L = String(left || '').toUpperCase();
+    let rightW = 0;
+    if (opts.rightText) {
+        const R = String(opts.rightText).toUpperCase();
+        rightW = mpTrack(r, tr, () => r.textWidth(R, f));
+        mpTrack(r, tr, () => r.drawLines([R], f, r.w - M - rightW, ty, 0, { color: C.muted }));
+    } else if (opts.arrow !== false) {
+        r.rect(r.w - M - sq, y, sq, sq, C.hl.fill);
+        const ic = Math.round(sq * 0.5);
+        r.drawIconPath('M5 12h14M13 6l6 6-6 6', r.w - M - sq + (sq - ic) / 2, y + (sq - ic) / 2, ic, C.hl.on, 2.4);
+        rightW = sq;
+        if (opts.swipe) {
+            const sf = { family: 'Oswald', weight: '700', size: Math.round(26 * U) }, S = String(opts.swipe).toUpperCase();
+            const sw = mpTrack(r, tr, () => r.textWidth(S, sf));
+            mpTrack(r, tr, () => r.drawLines([S], sf, r.w - M - sq - 18 * U - sw, ty, 0, { color: C.ink }));
+            rightW += 18 * U + sw;
+        }
+    }
+    if (L.trim()) mpTrack(r, tr, () => r.drawLines([L], f, M, ty, Math.max(40, r.w - M * 2 - rightW - 30 * U), { color: C.muted }));
+    return y;                                                     // the footer's top edge
+}
+
+// ---- body blocks: each is fn(x, y, w, k, draw) -> height ------------------------------------------
+function snKicker(r, C, U, text) {
+    return (x, y, w, k, draw) => {
+        const t = String(text || '').toUpperCase().trim(); if (!t) return 0;
+        const fs = Math.round(32 * U * k), bw = Math.round(70 * U * k), bh = Math.max(4, Math.round(8 * U * k)), g = Math.round(20 * U * k);
+        if (draw) {
+            r.rect(x, y + (fs - bh) / 2 + 1, bw, bh, C.hl.fill);
+            mpTrack(r, Math.round(fs * 0.22), () => r.drawLines([t], { family: 'Oswald', weight: '500', size: fs }, x + bw + g, y, w - bw - g, { color: C.ink }));
+        }
+        return fs;
+    };
+}
+function snHeadBlock(r, C, U, text, base, lh) {
+    return (x, y, w, k, draw) => {
+        const t = String(text || '').toUpperCase(); if (!t.trim()) return 0;
+        // measured with the same 0.5px tracking it is drawn with, or a long word slips past the edge
+        const L = mpTrack(r, 0.5, () => snFit(r, t, 'hl', SN_HEAD, null, base * U * k, Math.round(18 * U), w));
+        if (draw) return mpTrack(r, 0.5, () => snDrawRich(r, L, x, y, lh || 1.3, C.ink, C.ink, C.hl.fill, C.hl.on, 'headline'));
+        return L.lines.length * L.size * (lh || 1.3);
+    };
+}
+function snSub(r, C, U, text, size, maxLines) {
+    return (x, y, w, k, draw) => {
+        if (!String(text || '').trim()) return 0;
+        const s0 = Math.round((size || 42) * U * k), toks = snParse(text, 'b');
+        let s = s0, L = snLayout(r, toks, 'b', SN_BODY, SN_BOLD, s, w);
+        while (L.widest > w && s > s0 * 0.5) { s = Math.round(s * 0.94); L = snLayout(r, toks, 'b', SN_BODY, SN_BOLD, s, w); }   // one unbreakable word
+        if (maxLines && L.lines.length > maxLines) L.lines = L.lines.slice(0, maxLines);
+        if (draw) snDrawRich(r, L, x, y, 1.42, C.sub, C.ink, null, null, null);
+        return L.lines.length * s * 1.42;
+    };
+}
+// Comparison / stat rows: icon tile, label, coloured tag.
+function snRows(r, C, U, rows, fsBase) {
+    rows = rows.filter(rw => String(rw.label || '').trim());
+    return (x, y, w, k, draw) => {
+        if (!rows.length) return 0;
+        const fs = Math.round((fsBase || 38) * U * k), ic = Math.round(62 * U * k), px = Math.round(34 * U * k), py = Math.round(28 * U * k);
+        const tf = { family: 'Oswald', weight: '700', size: Math.round(28 * U * k) }, tpx = Math.round(22 * U * k), tpy = Math.round(8 * U * k);
+        const lf = { family: 'Roboto', weight: '500', size: fs }, bord = Math.max(4, Math.round(8 * U * k)), gap = Math.round(20 * U * k);
+        let yy = y;
+        rows.forEach((rw, i) => {
+            const tag = String(rw.tag || '').toUpperCase().trim();
+            const tw = tag ? mpTrack(r, 3, () => r.textWidth(tag, tf)) + tpx * 2 : 0;
+            const lw = w - bord - px * 2 - ic - Math.round(26 * U * k) * 2 - tw;
+            const lines = r.wrap(String(rw.label), lf, Math.max(60, lw)).slice(0, 2);
+            const h = Math.max(ic, lines.length * fs * 1.25) + py * 2;
+            if (draw) {
+                r.rect(x, yy, w, h, C.card);
+                r.rect(x, yy, bord, h, C.hl.fill);
+                const ix = x + bord + px, iy = yy + (h - ic) / 2;
+                r.rect(ix, iy, ic, ic, C.card2);
+                const good = rw.good != null ? rw.good : SN_GOOD.test(tag);
+                const path = good ? 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M8 12.5l2.6 2.6L16 9.5' : (rw.icon === 'doc' ? 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5' : 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M9 9l6 6M15 9l-6 6');
+                const s2 = Math.round(ic * 0.56);
+                r.drawIconPath(path, ix + (ic - s2) / 2, iy + (ic - s2) / 2, s2, good ? C.goodText : C.ink, 2.2);
+                const lx = ix + ic + Math.round(26 * U * k);
+                r.drawLines(lines, lf, lx, yy + (h - lines.length * fs * 1.25) / 2 + fs * 0.1, lw, { color: C.ink, lineHeight: 1.25 });
+                if (tag) {
+                    const th = tf.size + tpy * 2, tx = x + w - px - tw, ty2 = yy + (h - th) / 2;
+                    const fill = good ? C.good : C.bad;
+                    r.rect(tx, ty2, tw, th, fill);
+                    mpTrack(r, 3, () => r.drawLines([tag], tf, tx + tpx, ty2 + tpy + 1, tw - tpx, { color: pInk(fill) }));
+                }
+            }
+            yy += h + (i < rows.length - 1 ? gap : 0);
+        });
+        return yy - y;
+    };
+}
+function snChips(r, C, U, items) {
+    items = items.map(t => String(t || '').trim()).filter(Boolean);
+    return (x, y, w, k, draw) => {
+        if (!items.length) return 0;
+        const fs = Math.round(32 * U * k), px = Math.round(26 * U * k), py = Math.round(16 * U * k), bord = Math.max(4, Math.round(8 * U * k));
+        const gap = Math.round(16 * U * k), ic = Math.round(fs * 0.8), f = { family: 'Roboto', weight: '500', size: fs };
+        const h = fs + py * 2;
+        let cx = x, cy = y;
+        items.forEach(t => {
+            const maxText = w - bord - px * 2 - ic - Math.round(12 * U * k);
+            let txt = t; let tw = r.textWidth(txt, f);
+            if (tw > maxText) { while (txt.length > 4 && r.textWidth(txt + '…', f) > maxText) txt = txt.slice(0, -1); txt += '…'; tw = r.textWidth(txt, f); }
+            const cw = bord + px * 2 + ic + Math.round(12 * U * k) + tw;
+            if (cx > x && cx + cw > x + w) { cx = x; cy += h + gap; }
+            if (draw) {
+                r.rect(cx, cy, cw, h, C.card);
+                r.rect(cx, cy, bord, h, C.hl.fill);
+                r.drawIconPath('M4 12.5l5 5L20 6.5', cx + bord + px, cy + (h - ic) / 2, ic, C.goodText, 3);
+                r.drawLines([txt], f, cx + bord + px + ic + Math.round(12 * U * k), cy + py + fs * 0.04, 0, { color: C.ink });
+            }
+            cx += cw + gap;
+        });
+        return cy + h - y;
+    };
+}
+function snBars(r, C, U, v) {
+    return (x, y, w, k, draw) => {
+        const gap = Math.round(30 * U * k), cw = (w - gap) / 2, bord = Math.max(4, Math.round(8 * U * k));
+        const pt = Math.round(28 * U * k), px = Math.round(30 * U * k), lf = { family: 'Oswald', weight: '700', size: Math.round(28 * U * k) };
+        const plotH = Math.round(230 * U * k), cf = { family: 'Roboto', weight: '500', size: Math.round(28 * U * k) };
+        const charts = [
+            { label: v.good || 'Steady', cap: v.goodCap, bars: [0.6, 0.6, 0.6, 0.6, 0.6, 0.6], color: C.good, text: C.goodText, mark: 'M4 12.5l5 5L20 6.5' },
+            { label: v.bad || 'Erratic', cap: v.badCap, bars: [0.03, 0.03, 0.03, 0.03, 0.03, 1], color: '#d23a3f', text: C.badText, mark: 'M6 6l12 12M18 6L6 18' }
+        ];
+        const capLines = charts.map(c => r.wrap(String(c.cap || ''), cf, cw - px * 2).slice(0, 2));
+        const capH = Math.max(1, ...capLines.map(l => l.length)) * cf.size * 1.3;
+        const h = bord + pt + lf.size + Math.round(22 * U * k) + plotH + Math.round(18 * U * k) + capH + Math.round(26 * U * k);
+        if (draw) charts.forEach((c, i) => {
+            const cx = x + i * (cw + gap);
+            r.rect(cx, y, cw, h, C.card);
+            r.rect(cx, y, cw, bord, C.hl.fill);
+            const ly = y + bord + pt, lab = String(c.label).toUpperCase();
+            const lw = mpTrack(r, 4, () => r.textWidth(lab, lf));
+            mpTrack(r, 4, () => r.drawLines([lab], lf, cx + px, ly, cw - px * 2 - lf.size, { color: c.text }));
+            r.drawIconPath(c.mark, cx + px + Math.min(lw, cw - px * 2 - lf.size * 1.6) + lf.size * 0.4, ly + lf.size * 0.12, Math.round(lf.size * 0.8), c.text, 2.6);
+            const py0 = ly + lf.size + Math.round(22 * U * k), bg = Math.round(12 * U * k), n = c.bars.length;
+            const bw = (cw - px * 2 - bg * (n - 1)) / n;
+            c.bars.forEach((b, j) => { const bh = Math.max(3, plotH * b); r.rect(cx + px + j * (bw + bg), py0 + plotH - bh, bw, bh, c.color); });
+            if (capLines[i].length) r.drawLines(capLines[i], cf, cx + px, py0 + plotH + Math.round(18 * U * k), cw - px * 2, { color: C.ink, lineHeight: 1.3 });
+        });
+        return h;
+    };
+}
+function snFlow(r, C, U, nodes) {
+    nodes = nodes.map(n => String(n || '').split('|').map(s => s.trim())).filter(n => n[0]);
+    return (x, y, w, k, draw) => {
+        if (!nodes.length) return 0;
+        const aw = Math.round(46 * U * k), gap = Math.round(18 * U * k), n = nodes.length;
+        const nw = (w - (n - 1) * (aw + gap * 2)) / n, bord = Math.max(4, Math.round(8 * U * k)), py = Math.round(30 * U * k), px = Math.round(12 * U * k);
+        const tf = { family: 'Oswald', weight: '700', size: Math.round(36 * U * k) }, sf = { family: 'Roboto', weight: '400', size: Math.round(25 * U * k) };
+        const lay = nodes.map(nd => {
+            const fs = mpWordCapSized(r, nd[0].toUpperCase(), tf, nw - px * 2);
+            const f = Object.assign({}, tf, { size: fs });
+            // wrap WITH the 1px tracking the title is drawn with, or drawLines re-wraps into an extra line
+            return { f, t: mpTrack(r, 1, () => r.wrap(nd[0].toUpperCase(), f, nw - px * 2)).slice(0, 3), s: nd[1] ? r.wrap(nd[1], sf, nw - px * 2).slice(0, 2) : [] };
+        });
+        const inner = Math.max(...lay.map(l => l.t.length * l.f.size * 1.2 + (l.s.length ? Math.round(8 * U * k) + l.s.length * sf.size * 1.3 : 0)));
+        const h = bord + py * 2 + inner;
+        if (draw) lay.forEach((l, i) => {
+            const nx = x + i * (nw + aw + gap * 2);
+            r.rect(nx, y, nw, h, C.card);
+            r.rect(nx, y, nw, bord, C.hl.fill);
+            const ih = l.t.length * l.f.size * 1.2 + (l.s.length ? Math.round(8 * U * k) + l.s.length * sf.size * 1.3 : 0);
+            let ty = y + bord + py + (inner - ih) / 2;
+            mpTrack(r, 1, () => r.drawLines(l.t, l.f, nx + px, ty, nw - px * 2, { color: C.ink, align: 'center', lineHeight: 1.2 }));
+            ty += l.t.length * l.f.size * 1.2 + Math.round(8 * U * k);
+            if (l.s.length) r.drawLines(l.s, sf, nx + px, ty, nw - px * 2, { color: C.sub, align: 'center', lineHeight: 1.3 });
+            if (i < n - 1) r.drawIconPath('M4 12h16M14 6l6 6-6 6', nx + nw + gap, y + h / 2 - aw / 2, aw, C.ink, 2);
+        });
+        return h;
+    };
+}
+// The largest size (<= font.size) at which the longest word fits w.
+function mpWordCapSized(r, text, font, w) {
+    const words = String(text || '').split(/\s+/).filter(Boolean); if (!words.length) return font.size;
+    const widest = Math.max(...words.map(t => mpTrack(r, 1, () => r.textWidth(t, Object.assign({}, font, { size: 100 })))));
+    return Math.max(12, Math.min(font.size, Math.floor(100 * w * 0.96 / widest)));
+}
+function snBig(r, C, U, big, note) {
+    return (x, y, w, k, draw) => {
+        const t = String(big || '').trim(); if (!t) return 0;
+        const pxB = Math.round(24 * U * k), nf = { family: 'Roboto', weight: '500', size: Math.round(34 * U * k) };
+        let bs = Math.round(230 * U * k);
+        const maxBW = w * 0.62;
+        const bf = s => ({ family: 'Oswald', weight: '700', size: s });
+        while (bs > 40 && r.textWidth(t, bf(bs)) + pxB * 2 > maxBW) bs -= 4;
+        const bw = r.textWidth(t, bf(bs)) + pxB * 2, bh = Math.round(bs * 1.04), gap = Math.round(30 * U * k);
+        // The note sits beside the block when there is room for it, else under it: a long figure
+        // ("R1.2 billion") must never push the note off the canvas.
+        const beside = w - bw - gap >= Math.round(260 * U * k);
+        const nw = beside ? w - bw - gap : w;
+        const nl = String(note || '').split('|').map(s => s.trim()).filter(Boolean).reduce((a, s) => a.concat(r.wrap(s, nf, nw)), []).slice(0, 4);
+        const nh = nl.length * nf.size * 1.3;
+        if (draw) {
+            r.rect(x, y, bw, bh, C.hl.fill);
+            r.as('headline', () => r.drawLines([t], bf(bs), x + pxB, y + bs * 0.02, 0, { color: C.hl.on, lineHeight: 1 }));
+            if (nl.length) {
+                if (beside) r.drawLines(nl, nf, x + bw + gap, y + bh - nh - Math.round(18 * U * k), nw, { color: C.sub, lineHeight: 1.3 });
+                else r.drawLines(nl, nf, x, y + bh + Math.round(20 * U * k), nw, { color: C.sub, lineHeight: 1.3 });
+            }
+        }
+        return beside || !nl.length ? bh : bh + Math.round(20 * U * k) + nh;
+    };
+}
+function snWho(r, C, U, name, role, base) {
+    return (x, y, w, k, draw) => {
+        const n = String(name || '').toUpperCase().trim(), ro = String(role || '').trim();
+        if (!n && !ro) return 0;
+        const bord = Math.max(4, Math.round(9 * U * k)), pl = Math.round(24 * U * k), iw = w - bord - pl;
+        const nf0 = { family: 'Oswald', weight: '700', size: Math.round((base || 52) * U * k) };
+        const nf = Object.assign({}, nf0, { size: mpWordCapSized(r, n, nf0, iw) });
+        const nl = n ? r.wrap(n, nf, iw).slice(0, 2) : [];
+        const rf = { family: 'Roboto', weight: '400', size: Math.round(30 * U * k) };
+        const rl = ro ? r.wrap(ro, rf, iw).slice(0, 2) : [];
+        const h = nl.length * nf.size * 1.15 + (rl.length ? Math.round(6 * U * k) + rl.length * rf.size * 1.3 : 0);
+        if (draw) {
+            r.rect(x, y, bord, h, C.hl.fill);
+            if (nl.length) mpTrack(r, 1, () => r.drawLines(nl, nf, x + bord + pl, y, iw, { color: C.ink, lineHeight: 1.15 }));
+            if (rl.length) r.drawLines(rl, rf, x + bord + pl, y + nl.length * nf.size * 1.15 + Math.round(6 * U * k), iw, { color: C.sub, lineHeight: 1.3 });
+        }
+        return h;
+    };
+}
+// Lay out a stack of blocks in [top, bottom], vertically centred, at the largest scale that fits.
+function snStack(r, blocks, x, top, bottom, w) {
+    const kMax = PG && PG.story ? 1.14 : 1, avail = bottom - top;
+    let k = kMax, hs = null, tot = 0;
+    for (; k >= 0.42; k -= 0.03) {
+        hs = blocks.map(b => b.fn(x, 0, w, k, false));
+        tot = hs.reduce((s, h, i) => s + h + (h && i < blocks.length - 1 ? b2gap(blocks, i, hs, k) : 0), 0);
+        if (tot <= avail) break;
+    }
+    if (k < 0.42) k = 0.42;
+    let y = top + Math.max(0, (avail - tot) / 2);
+    blocks.forEach((b, i) => {
+        const h = b.fn(x, y, w, k, true);
+        y += h + (h && i < blocks.length - 1 ? b2gap(blocks, i, hs, k) : 0);
+    });
+    function b2gap(bl, i, hs2, kk) { return Math.round((bl[i + 1] && bl[i + 1].gap != null ? bl[i + 1].gap : 40) * snU(r) * kk); }
+}
+// One shared body frame for every tip-style slide.
+function snTipFrame(r, v, a, blocks, opts) {
+    opts = opts || {};
+    const C = snPal(), U = snU(r), M = snMargin(r, U);
+    snBackground(r, C, opts.glowAt, opts.glowA, true);
+    snGhost(r, opts.ghost);
+    const topB = snTop(r, v, a, C, U, false);
+    const footY = snFoot(r, C, U, opts.footLeft != null ? opts.footLeft : (v._seg || 'Stage Notes'), opts.foot || {});
+    snStack(r, blocks, M, topB + Math.round(90 * U), footY - Math.round(46 * U), r.w - M * 2);
+}
+
+// ---- the slide types --------------------------------------------------------------------------------
+FRESH['stagenotes.b'] = /* tip */ function (r, v, a) {
+    const C = snPal(), U = snU(r);
+    snTipFrame(r, v, a, [
+        { fn: snKicker(r, C, U, v.kicker) },
+        { fn: snHeadBlock(r, C, U, v.head, 104), gap: 34 },
+        { fn: snSub(r, C, U, v.sub, 42, 6), gap: 44 }
+    ], { ghost: v.kicker });
+};
+FRESH['stagenotes.c'] = /* compare */ function (r, v, a) {
+    const C = snPal(), U = snU(r);
+    snTipFrame(r, v, a, [
+        { fn: snKicker(r, C, U, v.kicker) },
+        { fn: snHeadBlock(r, C, U, v.head, 104), gap: 34 },
+        { fn: snRows(r, C, U, [{ label: v.r1, tag: v.t1, good: false }, { label: v.r2, tag: v.t2, good: true }]), gap: 56 },
+        { fn: snSub(r, C, U, v.sub, 42, 3), gap: 34 }
+    ], { ghost: v.kicker });
+};
+FRESH['stagenotes.d'] = /* chips */ function (r, v, a) {
+    const C = snPal(), U = snU(r);
+    snTipFrame(r, v, a, [
+        { fn: snKicker(r, C, U, v.kicker) },
+        { fn: snHeadBlock(r, C, U, v.head, 104), gap: 34 },
+        { fn: snSub(r, C, U, v.sub, 42, 3), gap: 44 },
+        { fn: snChips(r, C, U, String(v.chips || '').split('|')), gap: 36 }
+    ], { ghost: v.kicker });
+};
+FRESH['stagenotes.e'] = /* bars */ function (r, v, a) {
+    const C = snPal(), U = snU(r);
+    snTipFrame(r, v, a, [
+        { fn: snKicker(r, C, U, v.kicker) },
+        { fn: snHeadBlock(r, C, U, v.head, 104), gap: 34 },
+        { fn: snBars(r, C, U, v), gap: 56 },
+        { fn: snSub(r, C, U, v.sub, 42, 3), gap: 34 }
+    ], { ghost: v.kicker });
+};
+FRESH['stagenotes.f'] = /* flow */ function (r, v, a) {
+    const C = snPal(), U = snU(r);
+    snTipFrame(r, v, a, [
+        { fn: snKicker(r, C, U, v.kicker) },
+        { fn: snHeadBlock(r, C, U, v.head, 104), gap: 34 },
+        { fn: snFlow(r, C, U, [v.n1, v.n2, v.n3]), gap: 56 },
+        { fn: snSub(r, C, U, v.sub, 42, 3), gap: 40 }
+    ], { ghost: v.kicker });
+};
+FRESH['stagenotes.g'] = /* bigstat */ function (r, v, a) {
+    const C = snPal(), U = snU(r);
+    snTipFrame(r, v, a, [
+        { fn: snKicker(r, C, U, v.kicker) },
+        { fn: snHeadBlock(r, C, U, v.head, 104), gap: 34 },
+        { fn: snSub(r, C, U, v.sub, 42, 3), gap: 44 },
+        { fn: snBig(r, C, U, v.big, v.note), gap: 40 }
+    ], { ghost: v.kicker });
+};
+FRESH['stagenotes.h'] = /* statrow */ function (r, v, a) {
+    const C = snPal(), U = snU(r);
+    snTipFrame(r, v, a, [
+        { fn: snKicker(r, C, U, v.kicker) },
+        { fn: snHeadBlock(r, C, U, v.head, 104), gap: 34 },
+        { fn: snSub(r, C, U, v.sub, 42, 4), gap: 44 },
+        { fn: snRows(r, C, U, [{ label: v.stat, tag: v.flag, icon: 'doc' }], 34), gap: 50 }
+    ], { ghost: v.kicker });
+};
+FRESH['stagenotes.i'] = /* quote */ function (r, v, a) {
+    const C = snPal(), U = snU(r);
+    const qm = (x, y, w, k, draw) => {
+        const s = Math.round(320 * U * k), h = Math.round(150 * U * k);
+        if (draw) r.drawLines(['“'], { family: 'Oswald', weight: '700', size: s }, x - s * 0.04, y - s * 0.06, 0, { color: C.hl.text, lineHeight: 0.8 });
+        return h;
+    };
+    snTipFrame(r, v, a, [
+        { fn: qm },
+        { fn: snHeadBlock(r, C, U, v.quote, 94, 1.15), gap: 10 },
+        { fn: snWho(r, C, U, v.name, v.role, 46), gap: 56 }
+    ], { footLeft: v.foot || 'SME South Africa', glowAt: { x: r.w, y: r.h }, glowA: 0.85 });
+};
+FRESH['stagenotes.j'] = /* closer */ function (r, v, a) {
+    const C = snPal(), U = snU(r);
+    snTipFrame(r, v, a, [
+        { fn: snKicker(r, C, U, v.kicker) },
+        { fn: snHeadBlock(r, C, U, v.head, 112), gap: 34 },
+        { fn: snSub(r, C, U, v.sub, 40, 3), gap: 44 }
+    ], { footLeft: v.tag || '', foot: { rightText: v.url || '' }, glowAt: { x: -r.w * 0.05, y: r.h * 1.08 }, glowA: 0.8 });
+};
+// The cover: the speaker's photo graded into the brand (grayscale, contrast, navy/red tint, fade), the
+// name label, the headline, SWIPE. With no photo it becomes a type-only cover with a bigger headline.
+FRESH['stagenotes.a'] = /* cover */ function (r, v, a) {
+    const C = snPal(), U = snU(r), M = snMargin(r, U), W = r.w, H = r.h, wide = W > H * 1.2;
+    const img = a.featured || null;
+    snBackground(r, C, null, 0.75, !img);
+    // photo first (under the top bar), its region decided by the copy below it
+    const colX = M, colW = wide ? Math.round(W * 0.56) - M : W - M * 2;
+    const footY0 = H - pSafeB() - Math.round(70 * U) - Math.round(74 * U);
+    const head = String(v.head || '').toUpperCase();
+    const whoFn = snWho(r, C, U, v.name, v.role, 46);
+    const topLimit = pSafeT() + Math.round(70 * U) + Math.round(90 * U) + Math.round(50 * U);
+    const pickHead = (k) => snFit(r, head, 'hl', SN_HEAD, null, (img || wide ? 110 : 136) * U * k, Math.round(28 * U), colW - Math.round(8 * U));
+    let k = PG && PG.story ? 1.12 : 1, L, whoH, headH, headY, whoY;
+    const boxPadY = Math.round(14 * U), boxPadX = Math.round(24 * U);
+    for (; k >= 0.42; k -= 0.03) {
+        L = pickHead(k);
+        headH = L.lines.length * L.size * 1.12;
+        whoH = whoFn(0, 0, colW - boxPadX * 2, Math.min(1, k), false);
+        headY = footY0 - Math.round(100 * U * Math.min(1, k)) - headH;
+        whoY = headY - Math.round(40 * U * Math.min(1, k)) - whoH - boxPadY * 2;
+        if (whoY >= topLimit) break;
+    }
+    if (img) {
+        const PH = wide ? H : Math.min(H * 0.74, whoY + whoH + boxPadY * 2 + Math.round(120 * U));
+        const PX = wide ? Math.round(W * 0.46) : 0, PW = W - PX;
+        const c = r.ctx, z = 1.22;                // a slight zoom, like the approved crop: less stage, more speaker
+        c.save(); c.beginPath(); c.rect(PX, 0, PW, PH); c.clip();
+        c.filter = 'grayscale(1) contrast(1.12) brightness(1.3)';
+        r.drawCover(img, PX - PW * (z - 1) / 2, -PH * (z - 1) * 0.3, PW * z, PH * z, 0.5, 0.25);
+        c.restore();
+        // the background colour at a given height (the ramp snBackground paints), so fades end seamlessly
+        const rampAt = (y) => { const t = Math.max(0, Math.min(1, y / H)); return t < 0.45 ? mpMix(C.top, C.deep, t / 0.45) : mpMix(C.deep, C.bot, (t - 0.45) / 0.55); };
+        r.linearGradient(PX, 0, PW, PH, [[0, snRgba(C.deep, 0.45)], [0.45, snRgba(C.deep, 0.25)], [1, snRgba(C.glow, 0.35)]], 'bottom');
+        r.linearGradient(PX, 0, PW, Math.round(PH * 0.24), [[0, snRgba(rampAt(0), 0.92)], [1, snRgba(rampAt(0), 0)]], 'bottom');   // tame a bright stage top
+        if (wide) r.linearGradient(PX, 0, Math.round(PW * 0.55), H, [[0, snRgba(C.deep, 1)], [1, snRgba(C.deep, 0)]], 'right');
+        else r.linearGradient(0, PH * 0.47, W, PH * 0.53 + 2, [[0, snRgba(rampAt(PH), 0)], [0.7, snRgba(rampAt(PH), 0.9)], [1, rampAt(PH)]], 'bottom');
+    }
+    snTop(r, v, a, C, U, true);
+    snFoot(r, C, U, v.foot || 'SME South Africa', { swipe: v.swipe || 'Swipe' });
+    // the name label: a dark plate so it reads on any photo
+    if (whoH) {
+        // hug the text: the plate is as wide as the longer of name and role (+ padding), never the column
+        const kk = Math.min(1, k), nf = { family: 'Oswald', weight: '700', size: Math.round(46 * U * kk) }, rf = { family: 'Roboto', weight: '400', size: Math.round(30 * U * kk) };
+        const bord = Math.max(4, Math.round(9 * U * kk)), pl = Math.round(24 * U * kk);
+        const tw = Math.max(mpTrack(r, 1, () => r.textWidth(String(v.name || '').toUpperCase(), nf)), r.textWidth(String(v.role || ''), rf));
+        const pw = Math.min(colW, tw + bord + pl + boxPadX + 4);
+        r.rect(colX, whoY, pw, whoH + boxPadY * 2, mpMix(C.bot, '#000000', 0.1));
+        whoFn(colX, whoY + boxPadY, pw - boxPadX + 4, kk, true);
+    }
+    mpTrack(r, 0, () => snDrawRich(r, L, colX, headY, 1.12, C.ink, C.ink, C.hl.fill, C.hl.on, 'headline'));
+};
+
 // ============ G. MESSAGE HANDLER ============
 // ============ PREMIUM CONTENT-TYPE RENDERER (canvas engine; 1080x1080) ============
 // Renders the same designs shown in the preview, natively on canvas → clean PNG export (no taint).
@@ -8162,6 +8753,7 @@ async function handleMessage(e) {
             const W = msg.w || 1080, H = msg.h || 1350;
             const slides = msg.slides || [];
             const zip = new JSZip();
+            let pdfPages = null;
             const traces = msg.trace ? [] : null;   // render tests ask for the per-slide draw log; production never does
             for (let i = 0; i < slides.length; i++) {
                 const s = slides[i];
@@ -8174,10 +8766,20 @@ async function handleMessage(e) {
                 else drawPremium(r, msg.premType, s.dir, s.vals, assets);
                 festiveApply(r, msg);
                 if (traces) traces.push({ kind: s.kind || s.dir, trace: r.trace });
-                const blob = await r.toBlob('image/png', 1.0);
+                // A deck (Stage Notes) asks for JPEGs named after the deck, plus a PDF of the same pages:
+                // Instagram takes the JPEGs, a LinkedIn document post takes the PDF.
+                const jpg = msg.imageType === 'jpeg';
+                const blob = await r.toBlob(jpg ? 'image/jpeg' : 'image/png', jpg ? 0.92 : 1.0);
                 const buf = await blob.arrayBuffer();
-                zip.file('SME_Premium_Carousel_' + String(i + 1).padStart(2, '0') + '.png', buf);
+                zip.file((msg.filePrefix || 'SME_Premium_Carousel_') + String(i + 1).padStart(2, '0') + (jpg ? '.jpg' : '.png'), buf);
+                if (msg.pdf) {
+                    // the PDF embeds JPEGs as-is (DCTDecode), so a PNG export still gets a JPEG page
+                    const pj = jpg ? buf : await (await r.toBlob('image/jpeg', 0.92)).arrayBuffer();
+                    (pdfPages = pdfPages || []).push({ jpg: new Uint8Array(pj), w: r.canvas.width, h: r.canvas.height });
+                }
             }
+            if (pdfPages) { zip.file(msg.pdfName || 'carousel.pdf', jpegPagesToPdf(pdfPages, W, H)); pdfPages = null; }
+            if (msg.extraFiles) Object.keys(msg.extraFiles).forEach(n => zip.file(n, String(msg.extraFiles[n])));
 
             post({ type: 'progress', percent: 92, label: 'Compressing ZIP' });
             const zipBlob = await zip.generateAsync({

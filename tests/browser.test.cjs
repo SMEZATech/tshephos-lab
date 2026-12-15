@@ -170,7 +170,7 @@ const expect = (name, cond, detail) => { if (cond) { pass++; console.log('  ok  
     expect('hidden and retired marketplace designs stay out of the menu but stay in the registry', mp.fp === 'e,f' && mp.pv === 'e,f' && mp.fpPick === 'e' && mp.hiddenKept && mp.retiredKept, mp);
     expect('the Serv kit moves to its 2026 colours once, keeping what it held', mp.moved && !mp.again && mp.serv.secondary === '#331354' && mp.serv.primary === '#752561' && mp.serv.highlight === '#f6ad55' && mp.serv.servPrev2026.secondary === '#e9e9ec' && mp.sme.primary === '#9c1c1f' && !mp.sme.highlight && !mp.sme.servPrev2026, mp);
     const boxes = await page.evaluate(() => { openBrandKit(); const c = [...document.querySelectorAll('#bk-designs input')]; return { n: c.length, checked: c.filter(i => i.checked).map(i => i.value) }; });
-    expect('the Brand Kit editor lists every design, ticking only the ones curated for this brand', boxes.n === 15 && boxes.checked.join() === 'funding', boxes);
+    expect('the Brand Kit editor lists every design, ticking only the ones curated for this brand', boxes.n === 16 && boxes.checked.join() === 'funding', boxes);
     expect('no page errors', errors.length === 0, errors);
     await ctx.close();
   }

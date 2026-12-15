@@ -74,7 +74,7 @@ function serve() {
     const warnings = r.results.filter((x) => x.warn);
     console.log(`\n  ${r.passed}/${r.total} designs OK` + (warnings.length ? `  ·  ${warnings.length} warning(s)` : ""));
     // The stress/* backlog (see smoke.html): known gaps, ceilinged so it can only shrink.
-    const STRESS_CEILING = 20;
+    const STRESS_CEILING = 15;   // 2026-12-15: 17 → 15 (Stage Notes headlines and sublines now shrink to fit one unbreakable word)
     const stress = warnings.filter((w) => w.name.indexOf("stress/") === 0);
     for (const w of warnings.filter((w) => w.name.indexOf("stress/") !== 0)) console.log(`  ⚠ ${w.name}\n      ${w.warn}`);
     if (process.env.STRESS_ALL) for (const w of stress) console.log(`     · ${w.name}: ${w.warn}`);

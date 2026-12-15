@@ -336,6 +336,7 @@
                         <button onclick="setContentType('hub')"        id="ct-hub"        class="vt-opt ct-btn">🏛️ SME Hub</button>
                         <button onclick="setContentType('glossary')"   id="ct-glossary"   class="vt-opt ct-btn">📖 Glossary</button>
                         <button onclick="setContentType('webinar')"    id="ct-webinar"    class="vt-opt ct-btn">🎟️ Webinars</button>
+                        <button onclick="setContentType('stagenotes')" id="ct-stagenotes" class="vt-opt ct-btn">🎤 Stage Notes</button>
                     </div>
                     <button type="button" id="ct-outside" class="hidden w-full mt-2" onclick="toggleOutsideDesigns()" style="background:none;border:0;color:var(--vt-accent,#B6FF3D);font-size:11px;font-weight:700;text-align:left;cursor:pointer;padding:4px 2px;"></button>
                     </div>
@@ -352,6 +353,29 @@
                     <!-- A family can declare `modes` (e.g. the 2026 webinar thumbnail: Upcoming / After the
                          event). Filled by renderFamilyModes(); empty and hidden for every other family. -->
                     <div id="fam-modes" class="hidden mt-3"></div>
+                </div>
+
+                <!-- STAGE NOTES: a whole talk as one carousel. The direction picker above sets the TYPE of
+                     the slide selected here; its copy is edited in 02 like any design. Filled by snPaint(). -->
+                <div id="sn-deck" class="vt-sec hidden">
+                    <div class="vt-lbl">The deck <span class="hint" id="sn-count"></span>
+                        <button type="button" onclick="snLoadExample()" class="ml-auto text-[10px] font-bold uppercase tracking-widest text-lab-faint hover:text-[var(--vt-accent,#B6FF3D)] transition-colors" title="Load the Funding Summit example deck (Darlene Menzies)">↺ Example</button>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1.5 mb-2" id="sn-presets">
+                        <button type="button" class="vt-opt sn-pre" data-n="5">5</button>
+                        <button type="button" class="vt-opt sn-pre" data-n="7">7</button>
+                        <button type="button" class="vt-opt sn-pre" data-n="10">10</button>
+                        <button type="button" class="vt-opt sn-pre" data-n="13">13</button>
+                    </div>
+                    <div id="sn-list" class="flex flex-col gap-1"></div>
+                    <button type="button" onclick="snAdd()" class="vt-btn mt-2" style="font-size:11px;">＋ Add a slide after this one</button>
+                    <div class="vt-lbl mt-4">Top-left mark</div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" class="vt-opt sn-lock" data-l="brand">Brand logo</button>
+                        <button type="button" class="vt-opt sn-lock" data-l="summit">Summit badge</button>
+                        <button type="button" class="vt-opt sn-lock" data-l="none">None</button>
+                    </div>
+                    <p class="vt-note mt-2">Pick a slide, then its type above and its words in 02. In the copy, [square brackets] highlight and **stars** make bold. Tip numbers and the page count update themselves.</p>
                 </div>
 
                 <!-- Creative: format, theme and slides. All three are meaningless for a premium
@@ -1961,6 +1985,22 @@
         g:{ name:"The Ticket — the session printed on an event ticket, with a perforated stub carrying the date and time", fields:{ pill:"Free webinar", admit:"Admit one", head:"How to price your services so the work actually pays", withLabel:"With", speaker:"Naledi Khumalo", role:"Founder, Khumalo & Co. Accounting", date:"11 February 2027", time:"11:00 SAST", format:"Online", cta:"Register free →" }, labels:{ pill:"Tag", admit:"Ticket label", head:"Session title", withLabel:"Speaker label", speaker:"Speaker", role:"Speaker role", date:"Date", time:"Time", format:"Format (Online / In person)", cta:"Button" } },
         h:{ name:"The Live Poster — a bold poster: a big LIVE badge, the session title huge, who and when on a solid band", fields:{ live:"Live", pill:"Free webinar", head:"Getting paid on time: fix your invoicing before it fixes you", withLabel:"With", speaker:"Sipho Ndlovu", role:"Credit controller & small-business mentor", whenLabel:"When", date:"4 March 2027", time:"11:00 SAST", format:"Online", cta:"Save your seat →" }, labels:{ live:"Badge", pill:"Tag", head:"Session title", withLabel:"Speaker label", speaker:"Speaker", role:"Speaker role", whenLabel:"When label", date:"Date", time:"Time", format:"Format (Online / In person)", cta:"Button" } },
       }},
+      // STAGE NOTES (December 2026): a talk turned into a swipeable carousel. Each slide TYPE is a direction
+      // (studio-engine.js section F4, FRESH['stagenotes.x']); the deck panel (snDeck) strings them together and
+      // passes the deck facts (_no, _total, _seg) to the engine. The defaults are the approved Funding Summit
+      // carousel of Darlene Menzies' talk, so every type opens on real copy that already passed review.
+      stagenotes: { label:'Stage Notes', dirs:{
+        a:{ name:"Cover — the speaker's photo, graded into the brand, under the deck title", fields:{ seg:"Stage Notes", head:"10 ways to become [fundable]", name:"Darlene Menzies", role:"FinFind · live at Funding Summit 2026", foot:"SME South Africa", swipe:"Swipe" }, labels:{ seg:"Series name (top pill and footers)", head:"Deck title — [brackets] highlight", name:"Speaker", role:"Speaker line", foot:"Footer label", swipe:"Swipe label" } },
+        b:{ name:"Tip — a kicker, the pointer as a headline, one line under it", fields:{ kicker:"Tip 01", head:"Funding readiness is a [discipline], not an event.", sub:"You don’t chase sales once a year. **Work on being fundable every single day**, as a core business priority." }, labels:{ kicker:'Kicker (Tip 01 numbers itself)', head:'Headline — [brackets] highlight', sub:'Line under — **stars** bold' } },
+        c:{ name:"Two rows — what is hidden beside what is visible, each with a tag", fields:{ kicker:"Tip 02", head:"Run all revenue through [one business account.]", r1:"Cash in your pocket", t1:"Invisible", r2:"Deposited, card & EFT", t2:"Visible", sub:"**Lenders can’t see cash.** Deposit it." }, labels:{ kicker:'Kicker (Tip 01 numbers itself)', head:'Headline — [brackets] highlight', r1:'Row 1', t1:'Row 1 tag', r2:'Row 2', t2:'Row 2 tag', sub:'Line under — **stars** bold' } },
+        d:{ name:"Checklist — the pointer over a row of ticked chips", fields:{ kicker:"Tip 03", head:"Let your bank statement [tell a clean story.]", sub:"A lender should open it and see:", chips:"Consistent revenue | Manageable expenses | Nothing erratic | Business money only" }, labels:{ kicker:'Kicker (Tip 01 numbers itself)', head:'Headline — [brackets] highlight', sub:'Line under — **stars** bold', chips:'Chips (split with |)' } },
+        e:{ name:"Bar compare — the good pattern beside the bad one", fields:{ kicker:"Tip 04", head:"Build a [paper trail] of revenue.", good:"Steady", goodCap:"R10,000 every month", bad:"Erratic", badCap:"Nothing… then R200,000", sub:"Regular beats big. **Find a way to make it monthly.**" }, labels:{ kicker:'Kicker (Tip 01 numbers itself)', head:'Headline — [brackets] highlight', good:'Good bar', goodCap:'Good bar caption', bad:'Bad bar', badCap:'Bad bar caption', sub:'Line under — **stars** bold' } },
+        f:{ name:"Flow — three steps joined by arrows", fields:{ kicker:"Tip 06", head:"[Pay yourself] a salary. First.", n1:"Pay yourself | on payday", n2:"Top up if needed | move some back", n3:"Pay expenses | after", sub:"A regular salary landing in your account is what the bank reads. **Work the system.**" }, labels:{ kicker:'Kicker (Tip 01 numbers itself)', head:'Headline — [brackets] highlight', n1:'Step 1 (title | small line)', n2:'Step 2 (title | small line)', n3:'Step 3 (title | small line)', sub:'Line under — **stars** bold' } },
+        g:{ name:"Big stat — one number in a solid block, with what it gets you", fields:{ kicker:"Tip 07", head:"Short on cash at month-end? [Offer 5%.]", sub:"Ask your **3 best customers** to pay tomorrow for a 5% discount. Few people say no.", big:"5%", note:"off → cash in the bank | → salaries paid on time" }, labels:{ kicker:'Kicker (Tip 01 numbers itself)', head:'Headline — [brackets] highlight', sub:'Line under — **stars** bold', big:'Big number', note:'Beside it (line 1 | line 2)' } },
+        h:{ name:"Stat row — the pointer, then one fact on a flagged row", fields:{ kicker:"Tip 05", head:"Keep records, [however simple.]", sub:"You need evidence of money moving. It doesn’t have to be sophisticated. **It has to be consistent.**", stat:"78% of applicants have no accounting system", flag:"!" }, labels:{ kicker:'Kicker (Tip 01 numbers itself)', head:'Headline — [brackets] highlight', sub:'Line under — **stars** bold', stat:'The fact', flag:'Flag (! or a word like Ready)' } },
+        i:{ name:"Pull-quote — the speaker's own line, word for word", fields:{ quote:"Sales will bring in the business. [Only record-keeping] will keep you in business.", name:"Darlene Menzies", role:"FinFind · Funding Summit 2026", foot:"SME South Africa" }, labels:{ quote:"Quote — verbatim from the talk; [brackets] highlight", name:"Speaker", role:"Speaker line", foot:"Footer label" } },
+        j:{ name:"Closer — the sign-off, with the hashtag and the website", fields:{ kicker:"Be the exception", head:"Ordinary preparation. [Extraordinary] funding.", sub:"Save this. Send it to the business owner who needs it today.", tag:"#FundingSummit2026", url:"smesouthafrica.co.za" }, labels:{ kicker:"Kicker", head:"Headline — [brackets] highlight", sub:"Line under", tag:"Hashtag (footer, left)", url:"Website (footer, right)" } },
+      }},
       resources: { label:'Resources', dirs:{
         a:{ name:'Guide Mockup', fields:{ pill:'Free Download', coverTitle:'Funding Readiness Checklist', coverSub:'Everything a lender checks — before you apply.', head:'Get funding-ready', cta:'Download free →' } },
         b:{ name:'Checklist Preview', fields:{ eyebrow:'Free Resource', head:'Funding readiness checklist', i1:'Up-to-date management accounts', i2:'Clean, separate bank statements', i3:'Tax & CIPC compliance sorted', locked:'+ 9 more inside…', cta:'Get the full checklist →' } },
@@ -2003,7 +2043,7 @@
              : `<input data-pk="${k}" value="${val}" class="prem-inp vt-in" style="font-size:12px;">`)
           + `</div>`;
       }).join('');
-      wrap.querySelectorAll('.prem-inp').forEach(inp => inp.addEventListener('input', e => { premVals[e.target.dataset.pk] = e.target.value; renderPremiumPreview(); crPaint(); }));
+      wrap.querySelectorAll('.prem-inp').forEach(inp => inp.addEventListener('input', e => { premVals[e.target.dataset.pk] = e.target.value; snFromFields(); renderPremiumPreview(); crPaint(); }));
       crPaint();
     }
     // Preview + export both render through the worker's canvas engine (render-premium) — one source,
@@ -2309,7 +2349,7 @@
             return hubShots[k];
         } catch (e) { return null; }
     }
-    const PREM_PHOTO = { providers: 'Hub screenshot (optional: used by The Hub; Serv’s own Hub screens load by default)', podcast: 'Guest photo (optional)', merch: 'Product photo (optional)', feature: 'Article photo (used by The Headline Poster, The Article Card and Editorial Split)', webinar: 'Speaker photo (used by Speaker Spotlight)', founder: 'Founder photo (used by every direction)', contributor: 'Contributor photo (used by every direction)' };
+    const PREM_PHOTO = { providers: 'Hub screenshot (optional: used by The Hub; Serv’s own Hub screens load by default)', podcast: 'Guest photo (optional)', merch: 'Product photo (optional)', feature: 'Article photo (used by The Headline Poster, The Article Card and Editorial Split)', webinar: 'Speaker photo (used by Speaker Spotlight)', founder: 'Founder photo (used by every direction)', contributor: 'Contributor photo (used by every direction)', stagenotes: 'Speaker photo (used by the cover; without one the cover is type only)' };
     // Which content types can auto-fill from a live page, what page they read, and the copy for
     // each — one small config instead of a second copy-pasted button+handler per family.
     const AUTOFILL = {
@@ -2348,7 +2388,7 @@
         }
         // A family whose photo only one direction uses shows the box on that direction alone (The Hub,
         // Speaker Spotlight): the December 2026 designs in those families take no photo.
-        const only = { providers: ['d'], webinar: ['b'] }[state.contentType];
+        const only = { providers: ['d'], webinar: ['b'], stagenotes: ['a'] }[state.contentType];
         const wants = !!PREM_PHOTO[state.contentType] && (!only || only.indexOf(state.premiumDir) >= 0);
         box.classList.toggle('hidden', !wants);
         if (!wants) return;
@@ -2413,6 +2453,7 @@
     }
     let _premChain = Promise.resolve();
     function premPost(payload){
+      if (payload && payload.premType === 'stagenotes') snDecorate(payload);
       const run = () => postAndWait(getWorker(), payload, (payload.scale || 1) < 2);
       const p = _premChain.then(run, run);
       _premChain = p.catch(() => {});
@@ -2674,6 +2715,238 @@
       if (typeof recordExport === 'function') recordExport();
       nudgeStory();
     }
+    // ---- STAGE NOTES: a talk as one carousel ----------------------------------------------------
+    // snDeck.slides[i] = { dir, vals }. The slide on screen IS premVals, so tab 02, the guardrails and every
+    // single-image export path work unchanged; snFromFields() writes edits back, snSelect() swaps slides,
+    // and the direction picker changes the selected slide's TYPE (snToFields). premPost() adds the deck
+    // facts (page number, total, series name) and the chosen top-left mark to every Stage Notes render.
+    // The deck export skips copy rotation on purpose: every talk is new copy, there is no library to
+    // rotate, and re-exporting after fixing one slide must not be blocked by the other twelve.
+    const SN_TYPE_SHORT = { a:'Cover', b:'Tip', c:'Two rows', d:'Checklist', e:'Bar compare', f:'Flow', g:'Big stat', h:'Stat row', i:'Pull-quote', j:'Closer' };
+    const SN_SHARED = ['kicker', 'head', 'sub', 'name', 'role', 'foot'];
+    const SN_TIP_DIRS = 'bcdefgh';
+    const SN_BADGE_URL = 'https://tshephos-lab.vercel.app/brand26/summit-badge.png';
+    // The approved Funding Summit carousel (Darlene Menzies, FinFind), slide for slide.
+    const SN_EXAMPLE = [
+      { dir:'a', vals:{ seg:'Stage Notes', head:'10 ways to become [fundable]', name:'Darlene Menzies', role:'FinFind · live at Funding Summit 2026', foot:'SME South Africa', swipe:'Swipe' } },
+      { dir:'b', vals:{ kicker:'Tip 01', head:'Funding readiness is a [discipline], not an event.', sub:'You don’t chase sales once a year. **Work on being fundable every single day**, as a core business priority.' } },
+      { dir:'c', vals:{ kicker:'Tip 02', head:'Run all revenue through [one business account.]', r1:'Cash in your pocket', t1:'Invisible', r2:'Deposited, card & EFT', t2:'Visible', sub:'**Lenders can’t see cash.** Deposit it.' } },
+      { dir:'d', vals:{ kicker:'Tip 03', head:'Let your bank statement [tell a clean story.]', sub:'A lender should open it and see:', chips:'Consistent revenue | Manageable expenses | Nothing erratic | Business money only' } },
+      { dir:'e', vals:{ kicker:'Tip 04', head:'Build a [paper trail] of revenue.', good:'Steady', goodCap:'R10,000 every month', bad:'Erratic', badCap:'Nothing… then R200,000', sub:'Regular beats big. **Find a way to make it monthly.**' } },
+      { dir:'h', vals:{ kicker:'Tip 05', head:'Keep records, [however simple.]', sub:'You need evidence of money moving. It doesn’t have to be sophisticated. **It has to be consistent.**', stat:'78% of applicants have no accounting system', flag:'!' } },
+      { dir:'f', vals:{ kicker:'Tip 06', head:'[Pay yourself] a salary. First.', n1:'Pay yourself | on payday', n2:'Top up if needed | move some back', n3:'Pay expenses | after', sub:'A regular salary landing in your account is what the bank reads. **Work the system.**' } },
+      { dir:'g', vals:{ kicker:'Tip 07', head:'Short on cash at month-end? [Offer 5%.]', sub:'Ask your **3 best customers** to pay tomorrow for a 5% discount. Few people say no.', big:'5%', note:'off → cash in the bank | → salaries paid on time' } },
+      { dir:'b', vals:{ kicker:'Tip 08', head:'Ask for small credit [when times are good.]', sub:'Overdraft. Revolving credit. A business credit card. **You don’t have to use it.** But when the rainy day comes, it’s already there.' } },
+      { dir:'d', vals:{ kicker:'Tip 09', head:'Sort your registrations. [They can disqualify you instantly.]', sub:'', chips:'Company registration | Annual returns up to date | Compliance in order' } },
+      { dir:'h', vals:{ kicker:'Tip 10', head:'Build an [online data room.]', sub:'One folder, every document, ready to send. Because funders can ask for up to **38 documents** before they even assess you.', stat:'Registrations · statements · records · IDs', flag:'Ready' } },
+      { dir:'i', vals:{ quote:'Sales will bring in the business. [Only record-keeping] will keep you in business.', name:'Darlene Menzies', role:'FinFind · Funding Summit 2026', foot:'SME South Africa' } },
+      { dir:'j', vals:{ kicker:'Be the exception', head:'Ordinary preparation. [Extraordinary] funding.', sub:'Save this. Send it to the business owner who needs it today.', tag:'#FundingSummit2026', url:'smesouthafrica.co.za' } }
+    ];
+    const SN_BLANK_TIP = { kicker:'Tip 01', head:'Write the [pointer] here.', sub:'One line on why it matters. **Bold the part that counts.**' };
+    let snDeck = { slides: [], cur: 0, lockup: 'summit' };
+    let _snSel = false, _snBadge = null, _snWired = false;
+
+    const snClone = (o) => JSON.parse(JSON.stringify(o));
+    function snFields(dir){ const d = PREMIUM.stagenotes && PREMIUM.stagenotes.dirs[dir]; return Object.assign({}, (d && d.fields) || {}); }
+    function snPlain(t){ return String(t || '').replace(/\*\*|\[|\]/g, '').replace(/\s+/g, ' ').trim(); }
+    function snCover(){ return snDeck.slides.find(sl => sl.dir === 'a') || null; }
+    function snSeg(){ const c = snCover(); return (c && snPlain(c.vals.seg)) || 'Stage Notes'; }
+    function snSane(d){
+      const dirs = (PREMIUM.stagenotes && PREMIUM.stagenotes.dirs) || {};
+      const slides = (d.slides || []).filter(sl => sl && dirs[sl.dir]).slice(0, 20).map(sl => {
+        const vals = {}; Object.keys(sl.vals || {}).forEach(k => { if (typeof sl.vals[k] === 'string') vals[k] = sl.vals[k].slice(0, 400); });
+        return { dir: sl.dir, vals };
+      });
+      if (!slides.length) return { slides: snClone(SN_EXAMPLE), cur: 0, lockup: 'summit' };
+      return { slides, cur: Math.max(0, Math.min(slides.length - 1, d.cur | 0)), lockup: ['brand', 'summit', 'none'].indexOf(d.lockup) >= 0 ? d.lockup : 'brand' };
+    }
+    // "Tip 01" kickers follow the deck order; a kicker someone rewrote ("Bonus", "Myth") is left alone.
+    function snRenumber(){
+      let n = 0, changed = false;
+      snDeck.slides.forEach((sl, i) => {
+        if (SN_TIP_DIRS.indexOf(sl.dir) < 0) return;
+        n++;
+        if (/^tip\s*\d+$/i.test(String(sl.vals.kicker || '').trim())) {
+          const k = 'Tip ' + String(n).padStart(2, '0');
+          if (sl.vals.kicker !== k) { sl.vals.kicker = k; if (i === snDeck.cur) changed = true; }
+        }
+      });
+      return changed;
+    }
+    function snEnter(){
+      if (!snDeck.slides.length) snDeck = { slides: snClone(SN_EXAMPLE), cur: 0, lockup: 'summit' };
+      const hint = document.getElementById('ct-hint');
+      if (hint) hint.textContent = 'Stage Notes: a talk as a carousel. Build the deck below, write each slide in 02, export the whole deck from 03.';
+      if (snDeck.lockup === 'summit') snEnsureBadge().then(() => renderPremiumPreview());
+      snSelect(snDeck.cur);
+    }
+    function snSelect(i){
+      if (!snDeck.slides.length) return;
+      snDeck.cur = Math.max(0, Math.min(snDeck.slides.length - 1, i));
+      _snSel = true;
+      try { setPremiumDir(snDeck.slides[snDeck.cur].dir); } finally { _snSel = false; }
+    }
+    // Called from setPremiumDir: put the selected slide into premVals. A click on a different type
+    // re-types the slide, keeping the words that type also has (kicker, headline, line under...).
+    function snToFields(){
+      if (state.contentType !== 'stagenotes') return;
+      const sl = snDeck.slides[snDeck.cur]; if (!sl) return;
+      if (!_snSel && sl.dir !== state.premiumDir) {
+        const fresh = snFields(state.premiumDir), keep = {};
+        SN_SHARED.forEach(k => { if (k in fresh && String(sl.vals[k] || '').trim()) keep[k] = sl.vals[k]; });
+        sl.dir = state.premiumDir; sl.vals = Object.assign(fresh, keep);
+        snRenumber();
+      }
+      premVals = Object.assign({ url: premVals.url || 'smesouthafrica.co.za' }, snFields(sl.dir), sl.vals);
+      snPaint();
+    }
+    function snFromFields(){
+      if (state.contentType !== 'stagenotes') return;
+      const sl = snDeck.slides[snDeck.cur]; if (!sl) return;
+      sl.vals = Object.assign({}, premVals);
+      snPaint();
+    }
+    function snAfterChange(){ snRenumber(); snSelect(snDeck.cur); }
+    function snMove(i, d){
+      const j = i + d; if (j < 0 || j >= snDeck.slides.length) return;
+      const a = snDeck.slides; [a[i], a[j]] = [a[j], a[i]];
+      snDeck.cur = j; snAfterChange();
+    }
+    function snRemove(i){
+      if (snDeck.slides.length <= 2) { if (typeof showToast === 'function') showToast('A deck needs at least two slides.'); return; }
+      snDeck.slides.splice(i, 1);
+      if (snDeck.cur >= snDeck.slides.length || snDeck.cur > i) snDeck.cur = Math.max(0, snDeck.cur - 1);
+      snAfterChange();
+    }
+    function snAdd(){
+      if (snDeck.slides.length >= 20) { if (typeof showToast === 'function') showToast('Twenty slides is the most Instagram takes.'); return; }
+      snDeck.slides.splice(snDeck.cur + 1, 0, { dir: 'b', vals: snClone(SN_BLANK_TIP) });
+      snDeck.cur += 1; snAfterChange();
+    }
+    function snLoadExample(){
+      if (!confirm('Replace this deck with the Funding Summit example (Darlene Menzies, 13 slides)?')) return;
+      snDeck = { slides: snClone(SN_EXAMPLE), cur: 0, lockup: 'summit' };
+      snEnsureBadge().then(() => renderPremiumPreview());
+      snSelect(0);
+    }
+    // 5 / 7 / 10 / 13 slides: cover, the tips in order, the pull-quote from 10 up, the closer. Missing
+    // tips come from the example only while this IS the example talk, else a blank tip to write.
+    function snPreset(n){
+      const s = snDeck.slides, ex = snClone(SN_EXAMPLE);
+      const isExample = (snCover() || {}).vals && snPlain(snCover().vals.name) === 'Darlene Menzies';
+      const cover = s.find(x => x.dir === 'a') || ex[0];
+      const quote = n >= 10 ? (s.find(x => x.dir === 'i') || ex[11]) : null;
+      const closer = s.find(x => x.dir === 'j') || ex[12];
+      const need = n - 2 - (quote ? 1 : 0);
+      let tips = s.filter(x => 'aij'.indexOf(x.dir) < 0);
+      const dropped = Math.max(0, tips.length - need) + (!quote && s.some(x => x.dir === 'i') ? 1 : 0);
+      if (dropped && !confirm('This leaves out ' + dropped + (dropped === 1 ? ' slide' : ' slides') + ' you have now. Go ahead?')) return;
+      tips = tips.slice(0, need);
+      const exTips = ex.slice(1, 11);
+      while (tips.length < need) tips.push(isExample && exTips[tips.length] ? exTips[tips.length] : { dir: 'b', vals: snClone(SN_BLANK_TIP) });
+      snDeck.slides = [cover].concat(tips, quote ? [quote] : [], [closer]);
+      if (isExample) { const c = snDeck.slides[0]; c.vals = Object.assign({}, c.vals, { head: c.vals.head.replace(/^\d+(?= ways)/, String(need)) }); }
+      snDeck.cur = Math.min(snDeck.cur, snDeck.slides.length - 1);
+      snAfterChange();
+    }
+    async function snEnsureBadge(){
+      if (_snBadge) return _snBadge;
+      for (const u of ['brand26/summit-badge.png', voltAssetUrl(SN_BADGE_URL)]) {
+        try { const r = await fetch(u); if (r.ok) { _snBadge = await r.blob(); return _snBadge; } } catch (e) {}
+      }
+      return null;
+    }
+    function snSetLockup(l){
+      snDeck.lockup = l; snPaint();
+      if (l === 'summit') snEnsureBadge().then(() => renderPremiumPreview()); else renderPremiumPreview();
+    }
+    // premPost hook: the page facts + the top-left mark, for every Stage Notes render.
+    function snDecorate(p){
+      if (p.vals && p.vals._no == null) {
+        const n = snDeck.slides.length || 1;
+        p.vals = Object.assign({}, p.vals, { _no: snDeck.cur + 1, _total: n, _seg: snSeg() });
+      }
+      if (snDeck.lockup === 'none') { p.logoWhiteBlob = null; p.logoColorBlob = null; }
+      else if (snDeck.lockup === 'summit' && _snBadge) { p.logoWhiteBlob = _snBadge; p.logoColorBlob = _snBadge; }
+    }
+    function snPaint(){
+      const list = document.getElementById('sn-list'); if (!list) return;
+      if (!_snWired) {
+        _snWired = true;
+        list.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-sn]'); if (!b) return;
+          const i = +b.dataset.i, act = b.dataset.sn;
+          if (act === 'pick') snSelect(i); else if (act === 'up') snMove(i, -1); else if (act === 'dn') snMove(i, 1); else if (act === 'rm') snRemove(i);
+        });
+        document.querySelectorAll('.sn-pre').forEach(b => b.addEventListener('click', () => snPreset(+b.dataset.n)));
+        document.querySelectorAll('.sn-lock').forEach(b => b.addEventListener('click', () => snSetLockup(b.dataset.l)));
+      }
+      const n = snDeck.slides.length;
+      const cnt = document.getElementById('sn-count'); if (cnt) cnt.textContent = '— ' + n + ' slides';
+      document.querySelectorAll('.sn-pre').forEach(b => b.classList.toggle('on', +b.dataset.n === n));
+      document.querySelectorAll('.sn-lock').forEach(b => b.classList.toggle('on', b.dataset.l === snDeck.lockup));
+      const sm = 'style="width:auto;padding:4px 7px;font-size:11px;"';
+      list.innerHTML = snDeck.slides.map((sl, i) => {
+        const words = snPlain(sl.vals.head || sl.vals.quote || '');
+        const txt = String(i + 1).padStart(2, '0') + ' · ' + (SN_TYPE_SHORT[sl.dir] || sl.dir) + ' — ' + (words.length > 38 ? words.slice(0, 37) + '…' : words);
+        return '<div class="flex gap-1"><button type="button" data-sn="pick" data-i="' + i + '" class="vt-opt wide flex-1' + (i === snDeck.cur ? ' on' : '') + '" style="justify-content:flex-start;text-align:left;font-size:11px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">' + esc(txt) + '</button>'
+          + '<button type="button" data-sn="up" data-i="' + i + '" class="vt-opt" ' + sm + (i ? '' : ' disabled') + ' title="Move up">↑</button>'
+          + '<button type="button" data-sn="dn" data-i="' + i + '" class="vt-opt" ' + sm + (i < n - 1 ? '' : ' disabled') + ' title="Move down">↓</button>'
+          + '<button type="button" data-sn="rm" data-i="' + i + '" class="vt-opt" ' + sm + ' title="Remove this slide">✕</button></div>';
+      }).join('');
+    }
+    function snSlug(){ const c = snCover(); const nm = snPlain(c && c.vals.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); return 'stage-notes' + (nm ? '-' + nm : ''); }
+    // The caption + alt text that ride along in the ZIP. Plain and factual: who, what, from where.
+    function snCaption(){
+      const c = snCover(), q = snDeck.slides.find(sl => sl.dir === 'i'), j = snDeck.slides.find(sl => sl.dir === 'j');
+      const head = snPlain(c ? c.vals.head : ''), name = snPlain(c && c.vals.name), role = snPlain(c && c.vals.role);
+      const out = [];
+      out.push('CAPTION (copy and paste)', '------------------------');
+      if (head) out.push(head.charAt(0).toUpperCase() + head.slice(1) + (/[.!?]$/.test(head) ? '' : '.'), '');
+      if (name) out.push(name + (role ? ' (' + role + ')' : '') + ' shared these on stage. Here they are, slide by slide.', '');
+      if (q) out.push('“' + snPlain(q.vals.quote) + '”', '');
+      out.push('Swipe through, then save this for the next time you sit down to plan.', '');
+      out.push('Which one are you going to start with? Tell us below.', '');
+      out.push([snPlain(j && j.vals.tag), '#SMESouthAfrica', '#StageNotes'].filter(Boolean).join(' '), '');
+      out.push('ALT TEXT (one line per slide)', '-----------------------------');
+      snDeck.slides.forEach((sl, i) => {
+        const v = sl.vals, bits = [];
+        if (sl.dir === 'a') bits.push((name ? name + (role ? ', ' + role : '') + '. ' : '') + 'Text: ' + head + '.');
+        else if (sl.dir === 'i') bits.push('Quote: ' + snPlain(v.quote) + (name ? ' — ' + snPlain(v.name || name) : ''));
+        else bits.push([snPlain(v.kicker), snPlain(v.head), snPlain(v.sub)].filter(Boolean).map(t => /[.!?:…]$/.test(t) ? t : t + '.').join(' '));
+        out.push('Slide ' + String(i + 1).padStart(2, '0') + ': ' + bits.join(' '));
+      });
+      out.push('', 'POSTING NOTES', '-------------', '- Post the JPGs as one carousel, in order. Slide 01 is the cover.', '- The PDF is the same deck, for a LinkedIn document post or for sending to the speaker.', '- Tag the speaker if you have their handle.');
+      return out.join('\n') + '\n';
+    }
+    async function snExportDeck(){
+      const btn = document.getElementById('btn-premium-carousel'), lbl = document.getElementById('premium-carousel-text');
+      const was = lbl ? lbl.textContent : '';
+      try {
+        if (btn) btn.disabled = true; if (lbl) lbl.textContent = 'Rendering the deck…';
+        snFromFields();
+        await ensureLogoBlob(); await ensureColorLogoBlob();
+        if (snDeck.lockup === 'summit') await snEnsureBadge();
+        const n = snDeck.slides.length, seg = snSeg(), dm = premDims(), slug = snSlug();
+        const url = premVals.url || 'smesouthafrica.co.za';
+        const slides = snDeck.slides.map((sl, i) => ({ kind: 'dir', dir: sl.dir, vals: Object.assign({ url }, snFields(sl.dir), sl.vals, { _no: i + 1, _total: n, _seg: seg }) }));
+        const result = await premPost({
+          type: 'render-premium-carousel-zip', brand: brandPayload(), fontBuffers: fontBuffers,
+          logoWhiteBlob: logoBlob, logoColorBlob: colorLogoBlob, featuredBlob: premFeatured(),
+          premType: 'stagenotes', label: 'Stage Notes', slides, w: dm.w, h: dm.h, scale: 2,
+          imageType: 'jpeg', filePrefix: slug + '-', pdf: true, pdfName: slug + '.pdf',
+          extraFiles: { 'caption-and-alt-text.txt': snCaption() }, filename: slug + '.zip'
+        });
+        downloadBlob(result.blob, result.filename);
+        if (typeof showToast === 'function') showToast('Deck exported: ' + n + ' slides, the PDF and the caption, in ' + result.filename, 'success');
+        if (typeof recordExport === 'function') recordExport();
+      } catch (e) {
+        console.error('stage notes export failed', e);
+        if (typeof showToast === 'function') showToast((e && e.message) || 'Could not export the deck.', 'error');
+      } finally {
+        if (btn) btn.disabled = false; if (lbl) lbl.textContent = was;
+      }
+    }
     // ---- carousel: a family's own directions, wrapped in a hook + CTA, as a ZIP -----------------
     // The hook and CTA are the only new copy in this feature — every other slide is exactly what
     // drawPremium already renders and render-checks already validates for that direction. Directions
@@ -2682,6 +2955,7 @@
     // still ships real, family-appropriate copy rather than blank fields.
     async function triggerPremiumCarouselExport(){
       if (state.isExporting || state.contentType === 'creative') return;
+      if (state.contentType === 'stagenotes') return snExportDeck();
       const btn = document.getElementById('btn-premium-carousel');
       const lbl = document.getElementById('premium-carousel-text');
       const was = lbl ? lbl.textContent : '';
@@ -2774,7 +3048,7 @@
       // Rotation goes between defaults and autofill: a library copy replaces the seed, and anything
       // handed over (Campaign, autofill) still lands on top of it — and, being hand-set, is never
       // swapped out afterwards.
-      loadPremDefaults(); crRotate(); applyAutofillToDir(); renderFamilyModes(); renderPremFields(); syncPremImage(); renderPremiumPreview();
+      loadPremDefaults(); crRotate(); applyAutofillToDir(); snToFields(); renderFamilyModes(); renderPremFields(); syncPremImage(); renderPremiumPreview();
       crRefresh();
     }
     // ---- the three steps ------------------------------------------------------------------------
@@ -2815,7 +3089,7 @@
     // original wording would just re-serve a copy that may already be spent.
     function resetPremCopy(){
       if (state.contentType === 'creative') return;
-      loadPremDefaults(); const rotated = crRotate(); applyAutofillToDir(); renderPremFields(); renderPremiumPreview();
+      loadPremDefaults(); const rotated = crRotate(); applyAutofillToDir(); snFromFields(); renderPremFields(); renderPremiumPreview();
       if (typeof showToast === 'function') showToast(rotated ? 'Fresh copy loaded for ' + (CR_SIZE[state.format] || state.format) + '.' : 'Copy reset to this direction’s original wording.', 'success');
     }
 
@@ -2847,6 +3121,8 @@
       { const eb = document.getElementById('btn-edit-freeform'); if (eb) eb.classList.toggle('hidden', isCreative); }
       { const mb = document.getElementById('motion-box'); if (mb) mb.classList.toggle('hidden', isCreative); if (!isCreative) renderMotionStyles(); }
       { const pc = document.getElementById('btn-premium-carousel'); if (pc) pc.classList.toggle('hidden', isCreative); }
+      { const sd = document.getElementById('sn-deck'); if (sd) sd.classList.toggle('hidden', type !== 'stagenotes');
+        const pt = document.getElementById('premium-carousel-text'); if (pt) pt.textContent = type === 'stagenotes' ? 'Export the deck (JPGs + PDF + caption)' : 'Export as carousel (ZIP)'; }
       // The two halves of each tab. A premium family and a Creative post share no controls at
       // all, and both used to be on screen at once: in premium mode the Creative headline box,
       // theme picker and framing sliders sat there accepting input that changed nothing.
@@ -2868,6 +3144,7 @@
       if(hint && isR26Family(type)) { hint.innerHTML = '<span class="r26-pill">2026 · Preview</span> ' + sanitizeHTML(PREMIUM[type].label) + '<span class="r26-only"> — only the preview team can see this until the 2026 rebrand is released.</span> Wrap one headline word in *stars* to set it in the accent gradient.'; state.premiumDir = 'a'; setPremiumDir('a'); return; }
       if(hint) hint.textContent = PREMIUM[type].label + ' — pick a direction, then write the copy in Content.'
         + ((type === 'podcast' || type === 'merch' || type === 'founder' || type === 'contributor') ? ' A ' + (type === 'podcast' ? 'guest photo' : type === 'founder' ? 'founder photo' : type === 'contributor' ? 'contributor portrait' : 'product shot') + ' can be loaded there too.' : '');
+      if (type === 'stagenotes') { snEnter(); return; }
       state.premiumDir = 'a'; setPremiumDir('a');
     }
 
@@ -4018,7 +4295,8 @@
             showFooter: state.showFooter, currentSlide: state.currentSlide,
             festiveTag: state.festiveTag,
             slides: state.slides.slice(),
-            premVals: state.contentType === 'creative' ? null : Object.assign({}, premVals)
+            premVals: state.contentType === 'creative' ? null : Object.assign({}, premVals),
+            snDeck: state.contentType === 'stagenotes' ? JSON.parse(JSON.stringify(snDeck)) : undefined
         };
     }
     function applyStudioSnapshot(s) {
@@ -4035,7 +4313,9 @@
             if (s.contentType && /^r26/.test(s.contentType) && !PREMIUM[s.contentType]) { holdR26Snapshot(s); return true; }
             if (s.format) setFormat(s.format);
             if (s.contentType && s.contentType !== 'creative' && PREMIUM[s.contentType]) {
+                if (s.contentType === 'stagenotes' && s.snDeck && Array.isArray(s.snDeck.slides) && s.snDeck.slides.length) snDeck = snSane(s.snDeck);
                 setContentType(s.contentType);
+                if (s.contentType === 'stagenotes') { snSelect(snDeck.cur); return true; }
                 // setContentType resets to direction A and reloads defaults — re-apply both after.
                 if (s.premiumDir) setPremiumDir(s.premiumDir);
                 if (s.premVals && typeof s.premVals === 'object') {
