@@ -103,6 +103,14 @@
     <div id="mcpBody"><p class="h-note">Checking…</p></div>
   </div>
 
+  <!-- ALL LEGACY DESIGNS (17 Dec 2026): one switch for the whole legacy SME look (volt-auth.js voltLegacyRetired).
+       Saved in the same org-settings row under `legacy`. Retired unless legacy.live === true. -->
+  <div class="card" id="lgCard">
+    <h2>🗄️ Legacy designs</h2>
+    <p class="h-note">The 2026 brand is live, so every legacy SME South Africa design is retired: the old SME brand kit, the Creative looks, every Studio family without a 2026 version (Solutions, Providers, Find pros, Merch, HUB, Glossary, Roundup, Stage Notes), the Sequence, Sponsored, HUB and Light emails, and the Q&amp;A and Freeform video looks. Your team only sees 2026 designs. Nothing is deleted, every export already made is untouched, and client brands (Serv and private workspaces) keep all their designs. Switch it to Live to bring the legacy designs back for everyone.</p>
+    <div id="legacyList"></div>
+  </div>
+
   <div class="card">
     <h2>Modules</h2>
     <p class="h-note">Hide a tool from the navigation and the desktop rail. Anyone who has it open keeps working; it just stops being offered.</p>
@@ -221,11 +229,13 @@ const PREM = [
   { k:'resources',  n:'Resources',           d:'3 directions' },
 ];
 // Every premium type defaults ON (opt-out): a missing setting means "on", so isOn() is just "not false".
-let settings = { modules:{}, themes:{}, premium:{}, seasonal:{} };
+let settings = { modules:{}, themes:{}, premium:{}, seasonal:{}, legacy:{} };
+const LEGACY = [{ k:'live', e:'🗄️', n:'All legacy designs', d:'Off = only the 2026 designs are offered (the default since 17 Dec 2026). Live = the legacy SME designs come back for the whole team.' }];
 let settingsId = null;
 
 function isOn(group, key){
   const v = settings[group] && settings[group][key];
+  if (group === 'legacy') return v === true;   // retired unless switched back on here
   if (v === false) return false;
   if (v === true) return true;      // switched on here: beats the monthly list below
   // designs retired in code for the monthly refresh (volt-auth.js RETIRED_BY_DEFAULT) show as Retired until switched on
@@ -247,6 +257,7 @@ function render(){
   $('#modList').innerHTML   = MODULES.map(m => rowHtml('modules', m)).join('');
   $('#themeList').innerHTML = THEMES.map(t => rowHtml('themes', t)).join('');
   $('#premList').innerHTML  = PREM.map(p => rowHtml('premium', p)).join('');
+  $('#legacyList').innerHTML = LEGACY.map(x => rowHtml('legacy', x)).join('');
   if (SEASONAL.length) {
     $('#xmCard').style.display = '';
     $('#seasonList').innerHTML = SEASONAL.map(x => rowHtml('seasonal', x)).join('');
@@ -275,7 +286,7 @@ async function load(){
       settingsId = row.id;
       const full = await (await fetch(API + '/projects?id=' + row.id)).json();
       const d = full.project && full.project.data;
-      if(d) settings = { modules:d.modules||{}, themes:d.themes||{}, premium:d.premium||{}, seasonal:d.seasonal||{} };
+      if(d) settings = Object.assign({}, d, { modules:d.modules||{}, themes:d.themes||{}, premium:d.premium||{}, seasonal:d.seasonal||{}, legacy:d.legacy||{} });   // keep every key, so a save never drops one
     }
   }catch(e){}
   render();
@@ -637,7 +648,7 @@ function boot(){
   }
   $('#root').style.display = 'block';
   $('#saveBtn').addEventListener('click', save);
-  $('#resetBtn').addEventListener('click', ()=>{ settings = { modules:{}, themes:{}, premium:{}, seasonal:{} };
+  $('#resetBtn').addEventListener('click', ()=>{ settings = { modules:{}, themes:{}, premium:{}, seasonal:{}, legacy: settings.legacy || {} };   // the legacy switch is its own decision: reset leaves it
     Object.keys((window.voltRetiredDefaults || {}).themes || {}).forEach(k => { settings.themes[k] = true; });   // "all back on" includes the resting looks
     render(); setStatus('All modules and designs back on — hit Save.', 'busy'); });
   load();

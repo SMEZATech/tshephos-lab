@@ -467,8 +467,11 @@ const expect = (name, cond, detail) => { if (cond) { pass++; console.log('  ok  
     };
     // brand26/ assets are fetched by absolute URL; serve them from this checkout.
     const assets = async (p) => p.route('https://tshephos-lab.vercel.app/brand26/**', r => r.fulfill({ path: path.join(WEB, 'brand26', r.request().url().split('/brand26/')[1]) }));
-    for (const [who, email, allowed, released] of [['Joel', 'joel@smesouthafrica.co.za', true, false], ['a teammate', 'thabo@smesouthafrica.co.za', false, false], ['a teammate after release', 'thabo@smesouthafrica.co.za', true, true]]) {
-      const s = await open(email, api(allowed, released), assets);
+    // 17 Dec 2026: once released ALL legacy SME designs rest (volt-auth.js voltLegacyRetired) unless the owner switches
+    // Admin's "Legacy designs" back to Live (org settings legacy.live === true), which the fourth run seeds.
+    const liveLegacy = async (p) => { await assets(p); await p.addInitScript(() => { try { localStorage.setItem('volt_orgsettings', JSON.stringify({ t: Date.now(), v: { legacy: { live: true } } })); } catch (e) {} }); };
+    for (const [who, email, allowed, released, live] of [['Joel', 'joel@smesouthafrica.co.za', true, false, false], ['a teammate', 'thabo@smesouthafrica.co.za', false, false, false], ['a teammate after release', 'thabo@smesouthafrica.co.za', true, true, false], ['a teammate after release, legacy switched back on', 'thabo@smesouthafrica.co.za', true, true, true]]) {
+      const s = await open(email, api(allowed, released), live ? liveLegacy : assets);
       await s.page.goto(base + '/studio.html', { waitUntil: 'domcontentloaded' });
       await s.page.waitForSelector('#va-rail', { state: 'attached', timeout: 20000 });
       await s.page.waitForTimeout(allowed ? 9000 : 5000);
@@ -478,10 +481,15 @@ const expect = (name, cond, detail) => { if (cond) { pass++; console.log('  ok  
         kit: (typeof loadBrands === 'function') ? loadBrands().some(b => b.id === 'sme26') : null,
         stored: (() => { try { return (localStorage.getItem('volt_brands_v1') || '').indexOf('sme26') >= 0; } catch (e) { return false; } })(),
         legacyGone: ['funding', 'feature', 'webinar', 'podcast'].map(k => document.getElementById('ct-' + k)).every(el => el && el.style.display === 'none'),
-        keptLegacy: ['solutions', 'stagenotes'].every(k => { const el = document.getElementById('ct-' + k); return el && el.style.display !== 'none'; }),
+        keptLegacy: ['solutions', 'stagenotes'].every(k => { const el = document.getElementById('ct-' + k); return el && el.style.display !== 'none' && !el.classList.contains('legacy-off'); }),
+        allLegacyOff: ['creative', 'solutions', 'stagenotes', 'hub', 'glossary', 'roundup', 'merch'].every(k => { const el = document.getElementById('ct-' + k); return el && getComputedStyle(el).display === 'none'; }),
+        outsideBtn: (() => { const b = document.getElementById('ct-outside'); return !!b && !b.classList.contains('hidden'); })(),
+        onType: state.contentType, adminTab: !!document.querySelector('#va-rail a.r-tile[href="admin.html"]'),
         active: (typeof getActiveBrandId === 'function') ? getActiveBrandId() : null }));
       // 18 Dec 2026 "full force": once released the 2026 kit is the default and legacy families with a 2026 version are retired.
-      if (released) expect('Studio, ' + who + ': once released, the 2026 kit is the default and legacy families with a 2026 version are retired (others stay)', st.active === 'sme26' && st.legacyGone && st.keptLegacy, st);
+      expect('Rail, ' + who + ': the Admin tab shows on the owner\'s account only', st.adminTab === (email === 'joel@smesouthafrica.co.za'), st);
+      if (released && live) expect('Studio, ' + who + ': with legacy switched back on, only the legacy families with a 2026 version stay retired (others come back)', st.active === 'sme26' && st.legacyGone && st.keptLegacy, st);
+      else if (released) expect('Studio, ' + who + ': once released, every legacy design is retired for SME: twins, Creative and the families with no 2026 version, with no "outside" button', st.active === 'sme26' && st.legacyGone && st.allLegacyOff && !st.outsideBtn && /^r26/.test(st.onType), st);
       else if (allowed) expect('Studio, ' + who + ': before release, the SME kit stays default and no legacy family is retired', st.active !== 'sme26' && !st.legacyGone, st);
       if (allowed) {
         expect('Studio, ' + who + ': fifteen 2026 families appear, each with the 2026 · Preview pill', st.n === 15 && st.pill, st);
@@ -577,9 +585,11 @@ const expect = (name, cond, detail) => { if (cond) { pass++; console.log('  ok  
       const em = await s.page.evaluate(() => ({ opts: [].map.call(document.querySelectorAll('#shellVariant option'), o => o.value).filter(v => /^t26/.test(v)),
         value: document.getElementById('shellVariant').value, fullHidden: !!(document.querySelector('#shellVariant option[value="full"]') || {}).hidden,
         lightShown: !(document.querySelector('#shellVariant option[value="light"]') || {}).hidden,
+        noLegacyLeft: [].every.call(document.querySelectorAll('#shellVariant option'), o => /^t26/.test(o.value) || o.hidden),
         firstGroup: !!(document.getElementById('shellVariant').firstElementChild || {}).getAttribute && document.getElementById('shellVariant').firstElementChild.hasAttribute('data-r26'),
         tpl: typeof TEMPLATES === 'object' ? Object.keys(TEMPLATES).filter(k => /^t26/.test(k)).length : -1 }));
-      if (released) expect('Email, ' + who + ': once released, the 2026 group is on top, Tuesday Brief opens in 2026 and the legacy twins are retired (light stays)', em.value === 't26tuesday' && em.fullHidden && em.lightShown && em.firstGroup, em);
+      if (released && live) expect('Email, ' + who + ': with legacy switched back on, the 2026 group is on top, Tuesday Brief opens in 2026, only the twins are retired (light stays)', em.value === 't26tuesday' && em.fullHidden && em.lightShown && em.firstGroup, em);
+      else if (released) expect('Email, ' + who + ': once released, only 2026 templates are offered (light, sequence, sponsored and HUB retired too)', /^t26/.test(em.value) && em.fullHidden && !em.lightShown && em.noLegacyLeft && em.firstGroup, em);
       else if (allowed) expect('Email, ' + who + ': before release, the legacy Tuesday Brief stays the default', em.value === 'full' && !em.fullHidden, em);
       if (allowed) {
         expect('Email, ' + who + ': five 2026 templates in the picker', em.opts.length === 5 && em.tpl === 5, em);
@@ -601,8 +611,10 @@ const expect = (name, cond, detail) => { if (cond) { pass++; console.log('  ok  
       await s.page.waitForTimeout(5000);
       const vd = await s.page.evaluate(() => ({ btn: !!document.querySelector('#tmplSeg [data-tp="smesa26"] .r26-pill'), tpl: !!VIDEO_TEMPLATES.smesa26, hooks: !!window.R26V, note: (VIDEO_TEMPLATES.smesa26 || {}).note || '',
         template: state.template, legacyGone: ['webinar', 'podcast', 'summit'].every(k => { const b = document.querySelector('#tmplSeg [data-tp="' + k + '"]'); return b && b.style.display === 'none'; }),
-        qaShown: (document.querySelector('#tmplSeg [data-tp="qa"]') || { style: {} }).style.display !== 'none' }));
-      if (released) expect('Video, ' + who + ': once released, the 2026 package is the default and the legacy Webinar/Podcast/Summit looks are retired (Q&A stays)', vd.template === 'smesa26' && vd.legacyGone && vd.qaShown, vd);
+        qaShown: (document.querySelector('#tmplSeg [data-tp="qa"]') || { style: {} }).style.display !== 'none',
+        freeShown: (document.querySelector('#tmplSeg [data-tp="free"]') || { style: {} }).style.display !== 'none' }));
+      if (released && live) expect('Video, ' + who + ': with legacy switched back on, the 2026 package is the default and only Webinar/Podcast/Summit stay retired (Q&A back)', vd.template === 'smesa26' && vd.legacyGone && vd.qaShown && vd.freeShown, vd);
+      else if (released) expect('Video, ' + who + ': once released, only the 2026 looks are offered (Q&A and Freeform retired too)', vd.template === 'smesa26' && vd.legacyGone && !vd.qaShown && !vd.freeShown, vd);
       else if (allowed) expect('Video, ' + who + ': before release, the legacy Webinar look stays the default', vd.template === 'webinar' && !vd.legacyGone, vd);
         if (released) expect('Video, ' + who + ': once released, the template note drops the preview-only line', !/only (you|the preview team)/i.test(vd.note), vd);
       if (allowed) {

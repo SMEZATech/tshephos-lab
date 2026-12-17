@@ -2609,6 +2609,14 @@ if (typeof window.voltOnRebrand === 'function') window.voltOnRebrand((defs) => {
       const was = sv.value;
       Object.keys(R26E_TWINS).forEach(k => { const o = sv.querySelector('option[value="' + k + '"]'); if (o && R26E.templates[R26E_TWINS[k]]) { o.hidden = true; o.disabled = true; } });
       if (R26E_TWINS[was] && R26E.templates[R26E_TWINS[was]] && !window._r26PendingShell) { sv.value = R26E_TWINS[was]; sv.dispatchEvent(new Event('change')); }
+      // ALL LEGACY RETIRED (volt-auth.js voltLegacyRetired, Admin's Legacy designs switch): the legacy templates
+      // with no 2026 version (sequence, sponsored, HUB, light) rest too, and an email on one moves to the first
+      // 2026 template. Hidden, kept in code; the Admin switch brings them back.
+      if (typeof window.voltLegacyRetired === 'function' && window.voltLegacyRetired()) {
+        [].forEach.call(sv.querySelectorAll('option'), o => { if (!R26E.templates[o.value]) { o.hidden = true; o.disabled = true; } });
+        const first = g.querySelector('option');
+        if (!R26E.templates[sv.value] && first && !window._r26PendingShell) { sv.value = first.value; sv.dispatchEvent(new Event('change')); }
+      }
     }
     if (window._r26PendingShell && R26E.templates[window._r26PendingShell]) { sv.value = window._r26PendingShell; window._r26PendingShell = null; sv.dispatchEvent(new Event('change')); }
   }

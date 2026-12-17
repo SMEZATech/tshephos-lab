@@ -205,12 +205,25 @@ diff volt-desktop/app/&lt;asset&gt;.js tshephos-lab/&lt;asset&gt;.js     # expec
   <h2>Change log</h2>
   <div class="log-entry">
     <span class="log-date">2026-12-17</span>
+    <b>Every legacy SME design retired, one owner switch for it, and an Admin tab on the owner's rail.</b> Joel (evening of the release): retire ALL the legacy designs now, with the switch in his admin, and an Admin tab on his account only.
+    <ul>
+      <li><code>voltLegacyRetired()</code> in <code>volt-auth.js</code>: true once the rebrand is released (Volt only) unless org settings say <code>legacy.live === true</code>. It defaults to retired, so it took effect with this deploy.</li>
+      <li>Studio: for the SME kits only, every non-2026 family is hidden outright (not "outside this brand"), Creative included, and a session on one moves to the 2026 Article card. The legacy SME kit leaves the brand list and SME work runs on the 2026 kit even after an earlier switch away. <strong>Client brands (Serv, private workspaces) are untouched</strong>: those families are their designs, not SME's legacy (CSS class <code>legacy-off</code>, set in <code>applyDesignScope</code>).</li>
+      <li>Email: Sequence, Sponsored, HUB and Light rest too; only the 2026 templates are offered. Video: Q&amp;A and Freeform rest too; only SME SA 2026 and Funding Summit 2026 remain.</li>
+      <li>Admin: a new "Legacy designs" card with one switch (Retired / Live). <code>load()</code> now keeps every key of the settings row (it used to rebuild the object from four known groups, so any new key would have been dropped on the next save), and "all back on" leaves the legacy switch alone.</li>
+      <li>Rail: an "Owner" group with an Admin tile, shown only when the signed-in email is in <code>BRAND.adminEmails</code> (the same list admin.html checks; the server enforces owner-only writes on its own). Built outside <code>RAIL_TILES</code> on purpose: admin is exempt from build-sync's every-page-in-the-rail guard.</li>
+      <li>Undo: Admin, Legacy designs, Live (whole team). Nothing was deleted.</li>
+    </ul>
+    Tests: browser 236/236. The released run now expects every legacy design gone, a fourth run seeds <code>legacy.live</code> and expects the twinless ones back, and every run checks the Admin tab shows only on the owner's account.
+  </div>
+  <div class="log-entry">
+    <span class="log-date">2026-12-17</span>
     <b>SMESA 2026 rebrand RELEASED, and the legacy design retired ("full force" from 18 Dec).</b> <code>REBRAND_2026_OPEN = true</code> in <code>api/_guard.js</code> at Joel's word: every signed-in Volt user gets the 2026 designs, without the Preview pills. Going further than RELEASE.md's one switch, Joel asked for the legacy look to retire. So <code>api/_rebrand/index.js</code> now serves <code>RETIRES</code>, a map from each legacy design to the 2026 one that replaces it. It sits in the gated defs, not app/, because its values are template names and smoke's leak check stops them reaching public files.
     <ul>
       <li>Studio: legacy funding, feature, contributor, founder, webinar, podcast, resources and newsletter are hidden (even under "Show designs outside"). A session sitting on one moves to its 2026 twin. The 2026 kit is the default for anyone on the SME kit; a picked client brand, or an explicit switch away (stored as <code>volt_r26_kit_active = '0'</code>), is kept.</li>
       <li>Email: the 2026 group is on top. The legacy Tuesday Brief, Funding Weekly and Thursday Toolkit are hidden, and an email on one moves to its 2026 twin.</li>
       <li>Video: the legacy Webinar, Podcast and Summit looks are hidden, and a session on one moves to SME SA 2026 or Funding Summit 2026.</li>
-      <li>Still legacy because they have no 2026 version yet: the Creative looks, the Solutions, Providers, Find-pros, Merch, HUB, Glossary, Roundup and Stage Notes families, the Sequence, Sponsored, HUB and Light emails, and the Q&amp;A and Freeform videos.</li>
+      <li>(Superseded the same evening, see the entry above: these are now retired too, behind Admin's Legacy designs switch.) Still legacy because they have no 2026 version yet: the Creative looks, the Solutions, Providers, Find-pros, Merch, HUB, Glossary, Roundup and Stage Notes families, the Sequence, Sponsored, HUB and Light emails, and the Q&amp;A and Freeform videos.</li>
       <li>Undo: set the flag back. The pages only retire anything when <code>released</code> is true. To bring back one legacy design, remove its line from RETIRES.</li>
     </ul>
     Tests: <code>rebrand.test.mjs</code> now asserts the released state (14/14). The browser tests check the before and after release behaviour on all three pages.

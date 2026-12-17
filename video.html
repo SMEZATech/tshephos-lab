@@ -1003,6 +1003,12 @@ if (typeof window.voltOnRebrand === 'function') window.voltOnRebrand((defs) => {
     if (first) seg.insertBefore(first, seg.firstChild);
     if (sum && first) seg.insertBefore(sum, first.nextSibling);
     if (R26V_TWINS[state.template] && VIDEO_TEMPLATES[R26V_TWINS[state.template]]) applyTemplate(R26V_TWINS[state.template]);
+    // ALL LEGACY RETIRED (volt-auth.js voltLegacyRetired, Admin's Legacy designs switch): Q&A and Freeform rest
+    // too, so only the 2026 looks remain; a session on one moves to SME SA 2026. Hidden, kept in code.
+    if (typeof window.voltLegacyRetired === 'function' && window.voltLegacyRetired() && first) {
+      [].forEach.call(seg.querySelectorAll('[data-tp]'), b => { const k = b.getAttribute('data-tp'); if (k !== 'smesa26' && k !== 'summit26') b.style.display = 'none'; });
+      if (state.template !== 'smesa26' && state.template !== 'summit26' && VIDEO_TEMPLATES.smesa26) applyTemplate('smesa26');
+    }
   }
 });
 // Format template picker — applies a preset, then gets out of the way.

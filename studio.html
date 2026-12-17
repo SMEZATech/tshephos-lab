@@ -205,6 +205,7 @@
         .vt-opt .sub { font-size:9px; font-weight:600; letter-spacing:0.04em; opacity:0.6; text-transform:none; }
         /* The direction buttons are wider and left-read, with the letter as a prefix. */
         .vt-opt.brand-off { display:none !important; }
+        .vt-opt.legacy-off { display:none !important; }
         .vt-opt.brand-other { opacity:.7; border-style:dashed; }
         .vt-opt.wide { flex-direction:row; justify-content:flex-start; text-align:left; gap:7px; }
         .vt-opt .k { font-family:'JetBrains Mono',monospace; font-size:9px; opacity:0.5; }
@@ -839,6 +840,9 @@
                 // gets it; a client brand someone picked stays theirs, and so does an explicit switch away ('0').
                 const a = localStorage.getItem(ACTIVE_BRAND_KEY);
                 if (v === null && window.voltRebrandReleased && (!a || a === 'sme')) return R26.kit.id;
+                // ALL LEGACY RETIRED (volt-auth.js voltLegacyRetired, Admin's Legacy designs switch): the legacy
+                // SME kit is gone too, so SME work is on the 2026 kit even after an earlier switch away ('0').
+                if (legacyOff() && (!a || a === 'sme')) return R26.kit.id;
             }
         } catch (e) {}
         try { return localStorage.getItem(ACTIVE_BRAND_KEY) || 'sme'; } catch (e) { return 'sme'; }
@@ -939,8 +943,15 @@
     function applyDesignScope() {
         const b = currentBrand(), set = brandFamilies(b);
         let outside = 0;
+        const legacyGone = legacyOff() && isSmeKit(b);
+        // Creative (the legacy looks) sits above the family grid, so it isn't in familyKeys(): handle it here.
+        { const cr = document.getElementById('ct-creative'); if (cr) cr.classList.toggle('legacy-off', legacyGone); }
         familyKeys().forEach(k => {
             const el = document.getElementById('ct-' + k); if (!el) return;
+            // Retired legacy designs are gone outright for SME, not "one click away outside this brand".
+            const gone = legacyGone && !isR26Family(k);
+            el.classList.toggle('legacy-off', gone);
+            if (gone) { el.classList.remove('brand-off', 'brand-other'); return; }
             const out = !!set && set.indexOf(k) < 0;
             if (out) outside++;
             el.classList.toggle('brand-off', out && !designsShowOutside);
@@ -992,7 +1003,7 @@
         const isExisting = brands.some(b => b.id === editing.id);
         const isDefault = editing.id === 'sme';
 
-        let opts = brands.map(b => '<option value="' + b.id + '"' + (b.id === editing.id ? ' selected' : '') + '>' + sanitizeHTML(b.name) + (isVirtualBrand(b) && !window.voltRebrandReleased ? '  ·  2026 Preview' : '') + '</option>').join('');
+        let opts = brands.filter(b => !(legacyOff() && b.id === 'sme' && editing.id !== 'sme')).map(b => '<option value="' + b.id + '"' + (b.id === editing.id ? ' selected' : '') + '>' + sanitizeHTML(b.name) + (isVirtualBrand(b) && !window.voltRebrandReleased ? '  ·  2026 Preview' : '') + '</option>').join('');
         opts += '<option value="__new__">➕ New brand…</option>';
 
         body.innerHTML =
@@ -4209,6 +4220,10 @@
     // "2026 · Preview" pill), the virtual Brand Kit, and an 'install-r26' message to the worker
     // carrying the engine source, the official lockups and the Jakarta/Inter font buffers.
     function isR26Family(k) { return !!(R26 && R26.studio && R26.studio.families && R26.studio.families[k]); }
+    // The owner's "all legacy designs retired" switch, only meaningful once the 2026 defs are installed.
+    function legacyOff() { return !!(R26 && typeof window.voltLegacyRetired === 'function' && window.voltLegacyRetired()); }
+    // SME South Africa's own kits (legacy 'sme' and the 2026 kit). Client brands never lose their designs.
+    function isSmeKit(b) { return !!b && (b.id === 'sme' || (R26 && b.id === R26.kit.id)); }
     async function r26Blob(url) {
         if (!url) return null;
         try { const res = await fetch(voltAssetUrl(url)); return res.ok ? await res.blob() : null; } catch (e) { return null; }
@@ -4248,6 +4263,13 @@
         if (_r26PendingSnap) { const snap = _r26PendingSnap; _r26PendingSnap = null; clearTimeout(_r26PendingT); applyStudioSnapshot(snap); }
         else if (isR26Family(state.contentType)) renderPremiumPreview();
         if (R26_TWINS[state.contentType] && fams[R26_TWINS[state.contentType]]) setContentType(R26_TWINS[state.contentType]);
+        // ALL LEGACY RETIRED: hide every non-2026 design for SME and move a session still sitting on one
+        // (Creative, Stage Notes, Solutions…) to a 2026 design. Client brands keep everything.
+        applyDesignScope();
+        if (legacyOff() && isSmeKit(currentBrand()) && !isR26Family(state.contentType)) {
+            const to = fams.r26article ? 'r26article' : Object.keys(fams)[0];
+            if (to) setContentType(to);
+        }
     });
 
     // Expose for inline onclick handlers

@@ -785,6 +785,7 @@
     download:'<path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v3a1 1 0 001 1h14a1 1 0 001-1v-3"/>',
     gear:'<circle cx="12" cy="12" r="3"/><path d="M19.1 14.9a1.5 1.5 0 00.3 1.7l.1.1a1.9 1.9 0 11-2.7 2.7l-.1-.1a1.5 1.5 0 00-2.6 1.1v.2a1.9 1.9 0 01-3.8 0v-.1a1.5 1.5 0 00-2.6-1.1l-.1.1a1.9 1.9 0 11-2.7-2.7l.1-.1a1.5 1.5 0 00-1.1-2.6H3.8a1.9 1.9 0 010-3.8h.1a1.5 1.5 0 001.1-2.6l-.1-.1a1.9 1.9 0 112.7-2.7l.1.1a1.5 1.5 0 002.6-1.1V3.8a1.9 1.9 0 013.8 0v.1a1.5 1.5 0 002.6 1.1l.1-.1a1.9 1.9 0 112.7 2.7l-.1.1a1.5 1.5 0 001.1 2.6h.2a1.9 1.9 0 010 3.8h-.1a1.5 1.5 0 00-1.4.8z"/>',
     refresh:'<path d="M20.4 12a8.4 8.4 0 11-2.5-6"/><path d="M20.5 4.3v5.1h-5.1"/>',
+    shield:'<path d="M12 3l7.5 3v5.6c0 4.6-3.1 8.2-7.5 9.4-4.4-1.2-7.5-4.8-7.5-9.4V6z"/><path d="M8.8 12.2l2.2 2.2 4.3-4.4"/>',
     exit:'<path d="M9.5 20.5H5.2A2.2 2.2 0 013 18.3V5.7a2.2 2.2 0 012.2-2.2h4.3"/><path d="M16 16.5l4.5-4.5L16 7.5M20.5 12H9.5"/>'
   };
   function railSvg(k) {
@@ -907,6 +908,14 @@
         html += '<a class="r-tile' + (x.href.toLowerCase() === here ? " on" : "") + '" href="' + x.href + '" title="' + x.t + '"><span class="ic">' + railSvg(x.i) + '</span><span class="lb">' + x.t + "</span></a>";
       });
     });
+    // ADMIN TAB: the owner's account only (BRAND.adminEmails, the same list admin.html checks; the server
+    // enforces owner-only writes on its own). Built here, not in RAIL_TILES, because build-sync's rail guard
+    // treats every tile there as a page for everyone, and admin is deliberately exempt from it.
+    var meEmail = String((session && session.user && session.user.email) || "").toLowerCase();
+    if (meEmail && (BRAND.adminEmails || []).indexOf(meEmail) !== -1) {
+      html += '<div class="r-gap"></div><div class="r-grp">Owner</div>' +
+        '<a class="r-tile' + (here === "admin.html" ? " on" : "") + '" href="admin.html" title="Admin"><span class="ic">' + railSvg("shield") + '</span><span class="lb">Admin</span></a>';
+    }
     var who = firstName(session && session.user && session.user.email) || "Account";
     html += '<div class="r-spacer"></div>' +
       '<div class="r-av" id="r-av" title="Account"><span class="cir">' + esc(who.charAt(0).toUpperCase()) + '</span><span class="lb">' + esc(who) + "</span></div>";
@@ -1638,6 +1647,19 @@
     return !!(RETIRED_BY_DEFAULT[group] && RETIRED_BY_DEFAULT[group][key]);
   }
   window.voltRetired = retired;
+  // ALL LEGACY DESIGNS RETIRED (Joel, 17 Dec 2026, the night before the 2026 brand goes "full force"): once the
+  // rebrand is released, SME South Africa work uses ONLY the 2026 designs. Every legacy SME design rests: the
+  // ones with a 2026 twin (already, via api/_rebrand RETIRES) AND the ones without one (Creative looks, the
+  // other Studio families incl. Stage Notes, the Sequence/Sponsored/HUB/Light emails, Q&A and Freeform video),
+  // plus the legacy SME brand kit itself. Hidden, never deleted. Client brands (Serv and other private
+  // workspaces) are untouched: those families are THEIR designs, not SME's legacy. The owner's switch is
+  // Admin, Legacy designs (org settings legacy.live === true brings everything back for the whole team).
+  function legacyRetired() {
+    if (BRAND !== BRANDS.volt || !window.voltRebrandReleased) return false;
+    var s = orgSettings();
+    return !(s && s.legacy && s.legacy.live === true);
+  }
+  window.voltLegacyRetired = legacyRetired;
 
   /* ---------- the festive season: Christmas 2026 ----------
      ONE place holds the whole season: its dates, the wording on offer and the owner's switch. Studio and
