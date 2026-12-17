@@ -47,10 +47,23 @@ export const EMAIL_ASSETS = {
   fundingReversed: ASSET + "sme-funding-reversed.png",
 };
 
+// RETIRES: once released, each legacy design (left) is retired in favour of its 2026 version (right).
+// The pages hide the legacy option (kept in code, never deleted) and move a session sitting on it to
+// the 2026 one. Lives HERE, not in app/, because the right-hand keys are template names (smoke.cjs's
+// leak check). Remove a line to bring that legacy design back. Legacy designs with no 2026 version
+// are not listed and stay available.
+export const RETIRES = {
+  studio: { funding: "r26funding", feature: "r26article", contributor: "r26contributor", founder: "r26founder",
+    webinar: "r26webinar", podcast: "r26podcast", resources: "r26rescover", newsletter: "r26weekly" },
+  email: { full: "t26tuesday", funding: "t26funding", thursday: "t26thursday" },
+  video: { webinar: "smesa26", podcast: "smesa26", summit: "summit26" },
+};
+
 export function definitions() {
   return {
     version: VERSION,
     kit: KIT,
+    retires: RETIRES,
     studio: { families: STUDIO_FAMILIES, labels: FIELD_LABELS, engine: studioEngineSource() },
     email: { assets: EMAIL_ASSETS, source: emailSource() },
     video: { source: videoSource(), assets: { logo: KIT.logo, summit: KIT.summit } },

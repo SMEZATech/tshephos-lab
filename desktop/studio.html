@@ -831,12 +831,22 @@
     function loadBrands() { const a = storedBrands(); return R26 ? a.concat([Object.assign({}, R26.kit)]) : a; }
     function saveBrands(a) { try { localStorage.setItem(BRANDS_KEY, JSON.stringify(a.filter(b => !b.preview))); } catch (e) {} pushBrandKit(); }
     function getActiveBrandId() {
-        try { if (R26 && localStorage.getItem(R26_ACTIVE_KEY) === '1') return R26.kit.id; } catch (e) {}
+        try {
+            if (R26) {
+                const v = localStorage.getItem(R26_ACTIVE_KEY);
+                if (v === '1') return R26.kit.id;
+                // RELEASED (18 Dec 2026): the 2026 kit is the SME default. Anyone on the SME kit (or no choice yet)
+                // gets it; a client brand someone picked stays theirs, and so does an explicit switch away ('0').
+                const a = localStorage.getItem(ACTIVE_BRAND_KEY);
+                if (v === null && window.voltRebrandReleased && (!a || a === 'sme')) return R26.kit.id;
+            }
+        } catch (e) {}
         try { return localStorage.getItem(ACTIVE_BRAND_KEY) || 'sme'; } catch (e) { return 'sme'; }
     }
     function setActiveBrandId(id) {
         if (R26 && id === R26.kit.id) { try { localStorage.setItem(R26_ACTIVE_KEY, '1'); } catch (e) {} return; }
-        try { localStorage.removeItem(R26_ACTIVE_KEY); } catch (e) {}
+        // After release the 2026 kit is the default, so switching away has to be remembered as a choice.
+        try { if (R26 && window.voltRebrandReleased) localStorage.setItem(R26_ACTIVE_KEY, '0'); else localStorage.removeItem(R26_ACTIVE_KEY); } catch (e) {}
         try { localStorage.setItem(ACTIVE_BRAND_KEY, id); } catch (e) {} pushBrandKit();
     }
 
@@ -4227,9 +4237,17 @@
         const assets = { rev: await r26Blob(defs.kit.logo), light: await r26Blob(defs.kit.logoDark), cube: await r26Blob(defs.kit.cube), summit: await r26Blob(defs.kit.summit) };
         try { await premPost({ type: 'install-r26', src: defs.studio.engine, assets, r26Fonts: fonts, scale: 1 }); }
         catch (e) { console.warn('[Studio] 2026 families failed to install', e); return; }
+        // RELEASED (18 Dec 2026, "full force" on the new design): the legacy families that HAVE a 2026
+        // version are retired, hidden even under "Show designs outside" (kept in code, never deleted), and a
+        // session sitting on one moves to its 2026 twin. The map arrives with the defs (api/_rebrand/index.js
+        // RETIRES, since its values are template names); remove a line there to bring a family back.
+        // Families with no 2026 version yet stay one click away under "outside this brand".
+        const R26_TWINS = (window.voltRebrandReleased && defs.retires && defs.retires.studio) || {};
+        Object.keys(R26_TWINS).forEach(k => { const el = document.getElementById('ct-' + k); if (el && fams[R26_TWINS[k]]) el.style.display = 'none'; });
         applyBrand();
         if (_r26PendingSnap) { const snap = _r26PendingSnap; _r26PendingSnap = null; clearTimeout(_r26PendingT); applyStudioSnapshot(snap); }
         else if (isR26Family(state.contentType)) renderPremiumPreview();
+        if (R26_TWINS[state.contentType] && fams[R26_TWINS[state.contentType]]) setContentType(R26_TWINS[state.contentType]);
     });
 
     // Expose for inline onclick handlers

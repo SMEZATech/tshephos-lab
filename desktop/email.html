@@ -2599,6 +2599,17 @@ if (typeof window.voltOnRebrand === 'function') window.voltOnRebrand((defs) => {
     // Below the legacy templates: those are the ones in use. Until release the 2026 group sat on top, and
     // with names like "Thursday Toolkit" in both lists it was easy to pick the 2026 one by mistake.
     sv.appendChild(g);
+    // RELEASED (18 Dec 2026, "full force" on the new design): the 2026 group goes to the top, the legacy
+    // templates that have a 2026 version are retired (hidden, kept in code) and an email sitting on one of
+    // them moves to its 2026 twin. The map arrives with the defs (api/_rebrand/index.js RETIRES); remove a
+    // line there to bring one back. Legacy templates with no 2026 version yet (sequence, sponsored, HUB, light) stay.
+    if (window.voltRebrandReleased) {
+      const R26E_TWINS = (defs.retires && defs.retires.email) || {};
+      sv.insertBefore(g, sv.firstChild);
+      const was = sv.value;
+      Object.keys(R26E_TWINS).forEach(k => { const o = sv.querySelector('option[value="' + k + '"]'); if (o && R26E.templates[R26E_TWINS[k]]) { o.hidden = true; o.disabled = true; } });
+      if (R26E_TWINS[was] && R26E.templates[R26E_TWINS[was]] && !window._r26PendingShell) { sv.value = R26E_TWINS[was]; sv.dispatchEvent(new Event('change')); }
+    }
     if (window._r26PendingShell && R26E.templates[window._r26PendingShell]) { sv.value = window._r26PendingShell; window._r26PendingShell = null; sv.dispatchEvent(new Event('change')); }
   }
   const add = document.getElementById('r26AddType');

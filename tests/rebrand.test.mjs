@@ -40,13 +40,14 @@ function expect(name, cond, detail) { if (cond) { pass++; console.log("  ok   " 
 let r = await call("joel");
 expect("Joel (any letter case) gets the definitions", r.status === 200 && r.body.kit && r.body.kit.id === "sme26" && Object.keys(r.body.studio.families).length === 15 && !!r.body.studio.families.r26talk && !!r.body.studio.families.r26contributor && !!r.body.studio.families.r26webinar && !!r.body.studio.families.r26podcast && !!r.body.studio.families.r26rescover && !!r.body.studio.families.r26resfeature, r.status);
 expect("…with every template surface present", r.body && r.body.studio.engine.length > 1000 && typeof r.body.email.source === "string" && typeof r.body.video.source === "string", null);
-expect("…and says it is NOT released yet (previews keep their labels)", r.body && r.body.released === false, r.body && r.body.released);
+// RELEASED 2026-12-17 (REBRAND_2026_OPEN = true in _guard.js): every signed-in user gets it, labelled released.
+expect("…and says it is released (the pages drop their Preview labels)", r.body && r.body.released === true, r.body && r.body.released);
 expect("…and it is never cacheable", r.headers["cache-control"] === "private, no-store", r.headers);
 
 r = await call("karabo");
 expect("Karabo is on the preview team and gets the definitions", r.status === 200 && !!(r.body && r.body.kit), r.status);
 r = await call("thabo");
-expect("a teammate on the same domain gets 403", r.status === 403 && r.body.code === "REBRAND_PREVIEW_ONLY" && !r.body.kit, r);
+expect("a teammate on the same domain gets the 2026 design now it is released", r.status === 200 && !!(r.body && r.body.kit) && r.body.released === true, r.status);
 r = await call(null);
 expect("no session gets 403 (not 401)", r.status === 403 && !r.body.kit, r);
 r = await call("forged-token");

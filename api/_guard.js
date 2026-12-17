@@ -489,7 +489,8 @@ function isOwner(s) {
 // definitions ONLY to the addresses in REBRAND_2026_EMAILS (comma-separated, same contract as isOwner).
 // RELEASE is one line: set REBRAND_2026_OPEN to true here (or REBRAND_2026_OPEN=1 in Vercel) and every
 // signed-in user gets them; or widen REBRAND_2026_EMAILS to release to named people first. =====
-const REBRAND_2026_OPEN = false;
+// RELEASED 2026-12-17 at Joel's word ("the release can be done now"; legacy design retires 00:00 18 Dec).
+const REBRAND_2026_OPEN = true;
 // The preview team, in code so it holds whatever Vercel's env says. REBRAND_2026_EMAILS ADDS people to it.
 // Karabo (social media) joined the preview on 2026-11-13 at Joel's request.
 const REBRAND_2026_TEAM = ["joel@smesouthafrica.co.za", "karabo@smesouthafrica.co.za"];

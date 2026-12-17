@@ -476,7 +476,13 @@ const expect = (name, cond, detail) => { if (cond) { pass++; console.log('  ok  
         fam: !!document.getElementById('ct-r26funding'), pill: !!document.querySelector('#ct-r26funding .r26-pill'),
         n: document.querySelectorAll('.r26-fam').length,
         kit: (typeof loadBrands === 'function') ? loadBrands().some(b => b.id === 'sme26') : null,
-        stored: (() => { try { return (localStorage.getItem('volt_brands_v1') || '').indexOf('sme26') >= 0; } catch (e) { return false; } })() }));
+        stored: (() => { try { return (localStorage.getItem('volt_brands_v1') || '').indexOf('sme26') >= 0; } catch (e) { return false; } })(),
+        legacyGone: ['funding', 'feature', 'webinar', 'podcast'].map(k => document.getElementById('ct-' + k)).every(el => el && el.style.display === 'none'),
+        keptLegacy: ['solutions', 'stagenotes'].every(k => { const el = document.getElementById('ct-' + k); return el && el.style.display !== 'none'; }),
+        active: (typeof getActiveBrandId === 'function') ? getActiveBrandId() : null }));
+      // 18 Dec 2026 "full force": once released the 2026 kit is the default and legacy families with a 2026 version are retired.
+      if (released) expect('Studio, ' + who + ': once released, the 2026 kit is the default and legacy families with a 2026 version are retired (others stay)', st.active === 'sme26' && st.legacyGone && st.keptLegacy, st);
+      else if (allowed) expect('Studio, ' + who + ': before release, the SME kit stays default and no legacy family is retired', st.active !== 'sme26' && !st.legacyGone, st);
       if (allowed) {
         expect('Studio, ' + who + ': fifteen 2026 families appear, each with the 2026 · Preview pill', st.n === 15 && st.pill, st);
         expect('Studio, ' + who + ': the "SME South Africa 2026" kit is offered', st.kit === true, st);
@@ -569,7 +575,12 @@ const expect = (name, cond, detail) => { if (cond) { pass++; console.log('  ok  
       await s.page.waitForSelector('#va-rail', { state: 'attached', timeout: 20000 });
       await s.page.waitForTimeout(5000);
       const em = await s.page.evaluate(() => ({ opts: [].map.call(document.querySelectorAll('#shellVariant option'), o => o.value).filter(v => /^t26/.test(v)),
+        value: document.getElementById('shellVariant').value, fullHidden: !!(document.querySelector('#shellVariant option[value="full"]') || {}).hidden,
+        lightShown: !(document.querySelector('#shellVariant option[value="light"]') || {}).hidden,
+        firstGroup: !!(document.getElementById('shellVariant').firstElementChild || {}).getAttribute && document.getElementById('shellVariant').firstElementChild.hasAttribute('data-r26'),
         tpl: typeof TEMPLATES === 'object' ? Object.keys(TEMPLATES).filter(k => /^t26/.test(k)).length : -1 }));
+      if (released) expect('Email, ' + who + ': once released, the 2026 group is on top, Tuesday Brief opens in 2026 and the legacy twins are retired (light stays)', em.value === 't26tuesday' && em.fullHidden && em.lightShown && em.firstGroup, em);
+      else if (allowed) expect('Email, ' + who + ': before release, the legacy Tuesday Brief stays the default', em.value === 'full' && !em.fullHidden, em);
       if (allowed) {
         expect('Email, ' + who + ': five 2026 templates in the picker', em.opts.length === 5 && em.tpl === 5, em);
         const out = await s.page.evaluate(() => { const sv = document.getElementById('shellVariant'); sv.value = 't26funding'; sv.dispatchEvent(new Event('change'));
@@ -588,7 +599,11 @@ const expect = (name, cond, detail) => { if (cond) { pass++; console.log('  ok  
       await s.page.goto(base + '/video.html', { waitUntil: 'domcontentloaded' });
       await s.page.waitForSelector('#va-rail', { state: 'attached', timeout: 20000 });
       await s.page.waitForTimeout(5000);
-      const vd = await s.page.evaluate(() => ({ btn: !!document.querySelector('#tmplSeg [data-tp="smesa26"] .r26-pill'), tpl: !!VIDEO_TEMPLATES.smesa26, hooks: !!window.R26V, note: (VIDEO_TEMPLATES.smesa26 || {}).note || '' }));
+      const vd = await s.page.evaluate(() => ({ btn: !!document.querySelector('#tmplSeg [data-tp="smesa26"] .r26-pill'), tpl: !!VIDEO_TEMPLATES.smesa26, hooks: !!window.R26V, note: (VIDEO_TEMPLATES.smesa26 || {}).note || '',
+        template: state.template, legacyGone: ['webinar', 'podcast', 'summit'].every(k => { const b = document.querySelector('#tmplSeg [data-tp="' + k + '"]'); return b && b.style.display === 'none'; }),
+        qaShown: (document.querySelector('#tmplSeg [data-tp="qa"]') || { style: {} }).style.display !== 'none' }));
+      if (released) expect('Video, ' + who + ': once released, the 2026 package is the default and the legacy Webinar/Podcast/Summit looks are retired (Q&A stays)', vd.template === 'smesa26' && vd.legacyGone && vd.qaShown, vd);
+      else if (allowed) expect('Video, ' + who + ': before release, the legacy Webinar look stays the default', vd.template === 'webinar' && !vd.legacyGone, vd);
         if (released) expect('Video, ' + who + ': once released, the template note drops the preview-only line', !/only (you|the preview team)/i.test(vd.note), vd);
       if (allowed) {
         expect('Video, ' + who + ': the SME SA 2026 template appears with its pill', vd.btn && vd.tpl && vd.hooks, vd);

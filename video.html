@@ -992,6 +992,18 @@ if (typeof window.voltOnRebrand === 'function') window.voltOnRebrand((defs) => {
       img.src = url;
     }); }
   if (window._r26PendingLook) { const d = window._r26PendingLook; window._r26PendingLook = null; restoreLook(d); }
+  // RELEASED (18 Dec 2026, "full force" on the new design): the 2026 package replaces the legacy looks that
+  // have a 2026 version. Their buttons are retired (hidden, kept in code) and a session sitting on one moves to
+  // its twin. The map arrives with the defs (api/_rebrand/index.js RETIRES); remove a line there to bring one
+  // back. Q&A and Freeform have no 2026 version yet and stay.
+  if (window.voltRebrandReleased && seg) {
+    const R26V_TWINS = (defs.retires && defs.retires.video) || {};
+    Object.keys(R26V_TWINS).forEach(k => { const b = seg.querySelector('[data-tp="' + k + '"]'); if (b && VIDEO_TEMPLATES[R26V_TWINS[k]]) b.style.display = 'none'; });
+    const first = seg.querySelector('[data-tp="smesa26"]'), sum = seg.querySelector('[data-tp="summit26"]');
+    if (first) seg.insertBefore(first, seg.firstChild);
+    if (sum && first) seg.insertBefore(sum, first.nextSibling);
+    if (R26V_TWINS[state.template] && VIDEO_TEMPLATES[R26V_TWINS[state.template]]) applyTemplate(R26V_TWINS[state.template]);
+  }
 });
 // Format template picker — applies a preset, then gets out of the way.
 { const seg=$('#tmplSeg'); if(seg) seg.addEventListener('click', e => {
