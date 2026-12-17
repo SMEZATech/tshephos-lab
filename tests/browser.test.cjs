@@ -667,6 +667,52 @@ const expect = (name, cond, detail) => { if (cond) { pass++; console.log('  ok  
         expect('Video, ' + who + ': "Hold to compare" shows the original, and the canvas stays exportable', sum(fx.cmp.screen) === sum(fx.off.screen) && !fx.tainted, fx);
         expect('Video, ' + who + ': a saved look keeps the Fix footage settings', fx.savedFix, fx);
       }
+      // Stage colour fix (stage-grade.js, grade v3): a blue-lit face whose colour is compression noise.
+      {
+        const sg = await s.page.evaluate(async () => {
+          let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+          const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const x = c.getContext('2d');
+          const im = x.createImageData(1280, 720);
+          for (let y = 0; y < 720; y++) for (let i = 0; i < 1280; i++) {
+            let r = 40, g = 70, b = 140;                                                     // blue stage light
+            if (i > 800) { r = 200; g = 230; b = 245; }                                       // the screen
+            const dx = (i - 520) / 110, dy = (y - 300) / 140;
+            if (dx * dx + dy * dy < 1) { const Y = 0.28 + 0.12 * (1 - dy) / 2, cb = 0.02 + (rnd() - 0.5) * 0.08, cr = 0.02 + (rnd() - 0.5) * 0.08;
+              r = (Y + 1.5748 * cr) * 255; b = (Y + 1.8556 * cb) * 255; g = (Y - 0.2126 * r / 255 - 0.0722 * b / 255) / 0.7152 * 255; }
+            const k = (y * 1280 + i) * 4; im.data[k] = r; im.data[k + 1] = g; im.data[k + 2] = b; im.data[k + 3] = 255;
+          }
+          x.putImageData(im, 0, 0);
+          const bmp = await createImageBitmap(c), seg = { segStart: 0, segDur: 10, idx: 0 };
+          const keep = { look: state.look, fill: state.fill, fmt: state.format };
+          state.look = 'natural'; state.fill = 'crop';
+          const face = () => { const d = ctx.getImageData(0, 0, W, H).data; let bl = 0, n = 0, sx = 0, sy = 0; const hs = [];
+            // the face is the only mid-bright, non-screen blob: measure its blueness and how much its hue wanders
+            for (let k = 0; k < d.length; k += 16) { const r = d[k] / 255, g = d[k + 1] / 255, b = d[k + 2] / 255, Y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+              if (Y < 0.2 || Y > 0.6) continue; const cb = (b - Y) / 1.8556, cr = (r - Y) / 1.5748; bl += b - r; n++; const a = Math.atan2(cr, cb); hs.push(a); sx += Math.cos(a); sy += Math.sin(a); }
+            const m = Math.atan2(sy, sx); let sd = 0; hs.forEach(a => { const dd = Math.atan2(Math.sin(a - m), Math.cos(a - m)); sd += dd * dd; });
+            return { n, blue: n ? bl / n : 0, spread: hs.length ? Math.sqrt(sd / hs.length) * 180 / Math.PI : 0 }; };
+          const paint = (t) => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); paintTimeline(t || 1, seg, bmp, 1280, 720); };
+          paint(); const off = face();
+          document.getElementById('tog-stage').click(); paint(1); await new Promise(r => setTimeout(r, 900));
+          stageGrader.reset(); stageGrader.startRecording();
+          for (let i = 0; i < 8; i++) paint(1 + i / 30);
+          const rep = stageGrader.stopRecording(); stageScoreShow(rep);
+          const on = face();
+          state.stageCompare = true; paint(1.3); const cmp = face(); state.stageCompare = false;
+          let tainted = false; try { cv.toDataURL(); } catch (e) { tainted = true; }
+          state.stage.ref = window.StageGrade.referenceFrom(c); paint(1.4); const withRef = face();
+          const saved = serializeLook(); state.stage.ref = null;
+          document.getElementById('tog-stage').click(); Object.assign(state, { look: keep.look, fill: keep.fill });
+          return { ui: !!document.getElementById('stageAmt') && !!document.getElementById('stageRefBtn'), off, on, cmp, withRef, tainted, rep,
+                   line: (document.getElementById('stageScore') || {}).textContent || '', savedStage: !!(saved.toggles.stage && saved.stage && saved.stage.ref && saved.stage.ref.v) };
+        });
+        expect('Video, ' + who + ': Stage colour fix has its controls (strength, compare, match a frame)', sg.ui, sg);
+        expect('Video, ' + who + ': Stage colour fix takes the blue stage cast off the speaker', sg.on.blue < sg.off.blue - 0.08, sg);
+        expect('Video, ' + who + ': Stage colour fix evens out patchy skin colour', sg.on.spread < sg.off.spread * 0.6, sg);
+        expect('Video, ' + who + ': "Hold to compare" shows the ungraded clip, and the canvas stays exportable', Math.abs(sg.cmp.blue - sg.off.blue) < 0.01 && !sg.tainted, sg);
+        expect('Video, ' + who + ': an export gets a colour check line', sg.rep && sg.rep.frames >= 3 && /Colour check/.test(sg.line), sg);
+        expect('Video, ' + who + ': matching a reference frame still grades, and a saved look keeps the reference', sg.withRef.n > 0 && sg.withRef.blue < sg.off.blue && sg.savedStage, sg);
+      }
       // Slides layout + Punch captions (studied from OpusClip, Nov 2026).
       {
         const sl = await s.page.evaluate(async () => {

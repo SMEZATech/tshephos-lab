@@ -7,6 +7,7 @@
   <script src="volt-stt.js"></script>
   <script src="autoframe.js"></script>
   <script src="footage-fix.js"></script>
+  <script src="stage-grade.js"></script>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Volt — Video</title>
@@ -333,6 +334,18 @@
             <button class="mini" id="fixReset" style="flex:1;">↺ Recommended</button>
           </div>
           <p class="note" id="fixNote" style="margin-top:6px;">Measured from every frame, so a clip that cuts from the dark stage to a bright slide is fixed on both sides. It can't add detail a face never had: if the speaker is nearly black, light them on the day.</p>
+        </div>
+        <div class="togrow" id="tog-stage" data-t="stage" style="margin-top:10px;"><span class="nm">Stage colour fix <span class="opt" style="font-weight:400;">patchy grey, lilac or orange skin under stage light</span></span><span class="sw"></span></div>
+        <div class="togfields" id="f-stage">
+          <div class="rangepair"><label>Strength <span id="stageLbl">100%</span></label><input type="range" id="stageAmt" min="0" max="100" value="100" /></div>
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <button class="mini" id="stageCompare" style="flex:1;" title="Press and hold to see the footage without the colour fix">👁 Hold to compare</button>
+            <button class="mini" id="stageRefBtn" style="flex:1;" title="Pick a still whose colour you like (another venue, a graded frame). Volt matches its tones and its skin colour.">🎯 Match a frame</button>
+          </div>
+          <input type="file" id="stageRefFile" accept="image/*" style="display:none" />
+          <p class="note" id="stageRefNote" style="margin-top:6px; display:none;">Matching your reference frame. <a href="#" id="stageRefClear">Use the Summit stage look instead</a></p>
+          <p class="note" id="stageNote" style="margin-top:6px;">Rebuilds skin colour from its brightness, so the face is one even, natural tone from frame to frame. Every real pixel is kept: nothing is generated. Checked again on export.</p>
+          <p class="note" id="stageScore" style="margin-top:4px; display:none;"></p>
         </div>
       </div>
 
@@ -663,6 +676,8 @@ const state = {
   pieces:null,     // SmartClip v2: the primary clip as ordered source ranges [{start,end}] (cold open + tangent cuts)
   fillAuto:true,   // true until the user picks a Fill; lets slide detection choose Slides for them
   fixOn:false, fix:{ screen:0.6, face:0.5, cast:0.7, haze:0.7 }, fixCompare:false,
+  // Stage colour fix (stage-grade.js, grade v3): skin colour rebuilt from luma. ref = a matched reference frame.
+  stageOn:false, stage:{ amount:1, ref:null }, stageCompare:false,
   trimStart:0, trimEnd:0, duration:0,
   introOn:true, outroOn:true, musicVol:0.25,
   playing:false, recording:false,
@@ -1313,6 +1328,46 @@ function vignette(strength){
   const v = ctx.createRadialGradient(W/2,H/2, Math.min(W,H)*0.32, W/2,H/2, Math.max(W,H)*0.78);
   v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,'+strength+')');
   ctx.fillStyle=v; ctx.fillRect(0,0,W,H);
+}
+// Stage colour fix grades the FOOTAGE itself, before crop, fill and captions (its base look was learned from raw
+// stage footage, and grading the composed frame let a blurred-fill background pass for skin). Then Fix footage,
+// then the look. Same call in preview and export, so the export scorecard measures the file you get.
+let stageGrader = null;
+function stageGradeMedia(media, mw, mh, into){
+  if(!state.stageOn || state.stageCompare || !window.StageGrade || !media) return null;
+  if(!stageGrader) stageGrader = new window.StageGrade.Grader();
+  const g = stageGrader.gradeMedia(media, mw, mh, { amount: state.stage.amount, ref: state.stage.ref }, into);
+  if(!g && !stageGrader.available()){
+    const n=$('#stageNote'); if(n && !n.dataset.warned){ n.dataset.warned='1'; n.textContent='Stage colour fix needs WebGL, which this device has switched off. The clip plays unfixed.'; }
+  }
+  return g;
+}
+function syncStageUI(){
+  const a=$('#stageAmt'), l=$('#stageLbl'), v=Math.round((state.stage.amount==null?1:state.stage.amount)*100);
+  if(a) a.value=v; if(l) l.textContent=v+'%';
+  const rn=$('#stageRefNote'); if(rn) rn.style.display = state.stage.ref ? 'block' : 'none';
+}
+{ const a=$('#stageAmt'); if(a) a.addEventListener('input', ()=>{ state.stage.amount=parseInt(a.value,10)/100; const l=$('#stageLbl'); if(l) l.textContent=a.value+'%'; });
+  const cb=$('#stageCompare');
+  if(cb){ const on=e=>{ e.preventDefault(); state.stageCompare=true; cb.classList.add('on'); }, off=()=>{ state.stageCompare=false; cb.classList.remove('on'); if(stageGrader) stageGrader.reset(); };
+    cb.addEventListener('pointerdown', on); ['pointerup','pointerleave','pointercancel'].forEach(ev=>cb.addEventListener(ev, off)); }
+  const rb=$('#stageRefBtn'), rf=$('#stageRefFile');
+  if(rb && rf){ rb.addEventListener('click', ()=>rf.click());
+    rf.addEventListener('change', e=>{ const f=e.target.files&&e.target.files[0]; e.target.value=''; if(!f || !window.StageGrade) return;
+      const rd=new FileReader(); rd.onload=()=>{ const im=new Image(); im.onload=()=>{
+        try{ const ref=window.StageGrade.referenceFrom(im);
+          if(!ref.skin){ const n=$('#stageNote'); if(n) n.textContent='That frame has too little skin in it to learn a skin colour from. Its tones are matched; pick a frame with a face to match skin too.'; }
+          state.stage.ref=ref; if(stageGrader) stageGrader.reset(); syncStageUI(); }catch(err){ console.warn('[StageGrade] reference', err); }
+      }; im.src=rd.result; }; rd.readAsDataURL(f); }); }
+  const rc=$('#stageRefClear'); if(rc) rc.addEventListener('click', e=>{ e.preventDefault(); state.stage.ref=null; if(stageGrader) stageGrader.reset(); syncStageUI(); });
+}
+// Export scorecard: the grader records skin hue, spread and brightness on every exported frame.
+function stageScoreShow(r){
+  const el=$('#stageScore'); if(!el || !r) return;
+  el.style.display='block';
+  if(r.verdict==='n/a'){ el.textContent='Colour check: not enough skin on screen to judge.'; return; }
+  el.textContent = (r.verdict==='natural' ? '✅ Colour check passed: skin even ('+r.spread.toFixed(1)+'° spread), natural tone, no flicker.'
+                                          : '⚠ Colour check: '+r.flags.join(' ')+' Try a lower strength, or match a reference frame.');
 }
 // Fix footage runs on the clip pixels only: after the crop, BEFORE the look, captions and cards,
 // so it never greys out the brand colours drawn on top. Same call in preview and export.
@@ -2224,6 +2279,8 @@ function onLayerField(e){ const f=e.target.closest('.lyr-f'); if(!f) return; con
 // here, because the moment there are two of these they start to disagree and the file you send is
 // not the file you approved.
 function paintTimeline(into, seg, media, mw, mh){
+  const graded = stageGradeMedia(media, mw, mh, into);
+  if(graded){ media = graded; mw = graded.width; mh = graded.height; }
   const cD = timelineDur();
   state._slidesBox = null;
   if(state.fill==='blur') drawBlurFill(media, mw, mh);
@@ -2399,6 +2456,12 @@ let _exportResolve = null, _exportName = null;
 // automatic fallback if anything in the fast path throws.
 $('#exportBtn').onclick = () => exportShort();
 async function exportShort(fileName){
+  const scoring = state.stageOn && stageGrader;
+  if(scoring){ stageGrader.reset(); stageGrader.startRecording(); }
+  try{ return await exportShortRun(fileName); }
+  finally{ if(scoring) stageScoreShow(stageGrader.stopRecording()); }
+}
+async function exportShortRun(fileName){
   // Slide detection samples the clip in the background. On an hour-long file that takes a few
   // seconds; an export (or Chop all) started before it lands would frame a slide deck as a crop.
   if(state._slideDetect){ setStatus('Checking whether this is a slide recording…'); try{ await state._slideDetect; }catch(e){} }
@@ -4631,11 +4694,11 @@ function serializeLook(){
   const v = id => { const el=$('#'+id); return el?el.value:''; };
   return {
     template:state.template, outroDur:state.outroDur, qaDur:state.qaDur, qaFrame:state.qaFrame, brandOff:!!state.brandOffOn,
-    format:state.format, look:state.look, fix:Object.assign({}, state.fix), fill:state.fill, focus:state.focus, musicVol:state.musicVol,
+    format:state.format, look:state.look, fix:Object.assign({}, state.fix), stage:{ amount:state.stage.amount, ref:state.stage.ref }, fill:state.fill, focus:state.focus, musicVol:state.musicVol,
     capColor:state.capColor, capPos:state.capPos, capOffset:state.capOffset, capSize:state.capSize, capBg:state.capBg, hookDur:state.hookDur,
     layers: (state.layers||[]).map(function(L){ var c=Object.assign({},L); delete c._img; return c; }),
     toggles:{ intro:state.introOn, outro:state.outroOn, hook:state.hookOn, progress:state.progressOn, name:state.nameOn,
-              brandFlash:state.brandFlashOn, mark:state.markOn, wave:state.waveOn, qa:state.qaOn, fix:state.fixOn },
+              brandFlash:state.brandFlashOn, mark:state.markOn, wave:state.waveOn, qa:state.qaOn, fix:state.fixOn, stage:state.stageOn },
     text:{ introTitle:v('introTitle'), outroHead:v('outroHead'), outroSub:v('outroSub'), hookText:v('hookText'), nameName:v('nameName'), nameTitle:v('nameTitle'), qaText:v('qaText') }
   };
 }
@@ -4653,6 +4716,7 @@ function restoreLook(d){
   if(d.format) setFormat(d.format);
   if(d.look) setLook(d.look);
   if(d.fix && typeof d.fix==='object'){ state.fix=Object.assign({}, state.fix, d.fix); syncFixUI(); }
+  if(d.stage && typeof d.stage==='object'){ state.stage={ amount: d.stage.amount!=null ? d.stage.amount : 1, ref: d.stage.ref || null }; if(stageGrader) stageGrader.reset(); syncStageUI(); }
   if(d.fill){ state.fill=d.fill; syncSeg('#fillSeg', d.fill); const fr=$('#focusRow'); if(fr) fr.style.display=(d.fill==='crop')?'block':'none'; }
   if(d.focus){ state.focus=d.focus; syncSeg('#focusSeg', d.focus); }
   if(d.capColor!=null){ state.capColor=d.capColor; const cc=$('#capCustom'); if(cc) cc.value=d.capColor; }

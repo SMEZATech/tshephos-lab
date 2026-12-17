@@ -205,6 +205,18 @@ diff volt-desktop/app/&lt;asset&gt;.js tshephos-lab/&lt;asset&gt;.js     # expec
   <h2>Change log</h2>
   <div class="log-entry">
     <span class="log-date">2026-12-17</span>
+    <b>Video: Stage colour fix (<code>app/stage-grade.js</code>), colour grade v3 in the editor.</b> Joel approved the v3 grade strategy (<code>review/grade-tests-2026-12-17/v3-strategy.html</code>, outside both repos) and asked for it end to end. It is a toggle under Look, next to Fix footage, with Strength, Hold to compare and 🎯 Match a frame. It is for speakers under stage light whose skin goes patchy grey, lilac or orange (the Funding Summit problem).
+    <ul>
+      <li><strong>What it does, per frame:</strong> the regularised v3 3D LUT (fit to the Gemini reference grade, embedded as a 20 KB PNG atlas). Then skin colour is rebuilt from brightness: a per-frame skin chroma curve, smoothed over time and reset at a cut. Then colour follows luma edges (no halos), a skin-aware mid-tone lift, and luma-only sharpening. Nothing is generated: every real pixel is kept. The offline reference is <code>review/litha-shorts/grade_v3.py</code>.</li>
+      <li><strong>Grades the footage, not the frame:</strong> <code>paintTimeline()</code> swaps <code>media</code> for <code>Grader.gradeMedia()</code>'s canvas before crop and fill. Grading the composed 9:16 frame let the blurred fill background pass for skin. Preview, live recording and both exports get it. About 15 ms per preview frame (it measures every other frame while playing) and about 40 ms per export frame.</li>
+      <li><strong>Match a frame:</strong> keeps the v3 look, then takes the reference's brightness curve (one curve for all three channels) and its skin colour. Per-channel histogram matching, a mid-tone colour shift and white-balance gains were all tried on real Litha frames and all tinted faces or screens; the reason is in the file. A venue lit very differently may still need its own LUT.</li>
+      <li><strong>Export scorecard:</strong> while exporting, every frame logs skin hue, hue spread and skin brightness. The result is a "Colour check" line under the toggle: spread under 10°, hue inside the natural-skin band 112–150°, no flicker.</li>
+      <li>Saved looks keep the toggle, strength and reference. <code>build-sync.cjs</code> ASSETS gained <code>stage-grade.js</code>.</li>
+    </ul>
+    Tests: <code>volt-desktop/stage-grade-test.cjs</code> (18 checks, in CI) and 6 cases in <code>tests/browser.test.cjs</code> (cast off, skin evened, compare, exportable, colour check line, reference plus saved look). Browser 260/260.
+  </div>
+  <div class="log-entry">
+    <span class="log-date">2026-12-17</span>
     <b>Every legacy SME design retired, one owner switch for it, and an Admin tab on the owner's rail.</b> Joel (evening of the release): retire ALL the legacy designs now, with the switch in his admin, and an Admin tab on his account only.
     <ul>
       <li><code>voltLegacyRetired()</code> in <code>volt-auth.js</code>: true once the rebrand is released (Volt only) unless org settings say <code>legacy.live === true</code>. It defaults to retired, so it took effect with this deploy.</li>
