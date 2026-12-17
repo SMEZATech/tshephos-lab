@@ -307,7 +307,11 @@
     '    cOut = ch + k * (tf + uKeep * lb - ch);',
     '    yOut = y + m * uAmt * uLift * 4.0 * y * (1.0 - y);',                        // skin-aware mid-tone lift
     '  }',
-    '  yOut += 0.45 * uAmt * (y - bl);',                                             // luma-only sharpening
+    '  float b1 = 0.25 * (dot(texture2D(uA, v + vec2(uPx.x, 0.0)).rgb, K) + dot(texture2D(uA, v - vec2(uPx.x, 0.0)).rgb, K)',
+    '                  + dot(texture2D(uA, v + vec2(0.0, uPx.y)).rgb, K) + dot(texture2D(uA, v - vec2(0.0, uPx.y)).rgb, K));',
+    // luma-only sharpening at two scales: the 1 px term matches the offline grade's cas pass (the first in-app
+    // version kept ~15-20% less skin detail than grade_v3.py on Litha clips 02 and 05, 17 Dec 2026)
+    '  yOut += uAmt * (0.35 * (y - bl) + 0.6 * (y - b1));',
     '  float r = yOut + 1.5748 * cOut.y; float b = yOut + 1.8556 * cOut.x; float g = (yOut - 0.2126 * r - 0.0722 * b) / 0.7152;',
     '  gl_FragColor = vec4(clamp(vec3(r, g, b), 0.0, 1.0), 1.0);',
     '}'
