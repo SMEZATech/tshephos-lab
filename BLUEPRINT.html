@@ -190,7 +190,7 @@ diff volt-desktop/app/&lt;asset&gt;.js tshephos-lab/&lt;asset&gt;.js     # expec
   <div class="card">
     <h3>Joel's to do (nobody else has DB/dashboard access)</h3>
     <p><strong>Done 2026-10-06:</strong> <code>studio_copy_use</code> exists in Supabase (all 14 columns verified), so copy rotation is guarding the whole team, not each browser separately.</p>
-    <p><strong>SMESA 2026 rebrand: RELEASED 2026-12-17</strong> (legacy retired, see the change log). Still owed from RELEASE.md: the in-app Guide mention, and the team message. Old note follows. <strong>Release when ready</strong> (checklist, undo and a team message: <code>rebrand-2026/RELEASE.md</code>, outside both repos). One change: <code>REBRAND_2026_OPEN</code> (flag in <code>api/_guard.js</code> or <code>=1</code> in Vercel env) opens it to every signed-in user; <code>REBRAND_2026_EMAILS</code> widens it to named people. <code>api/_rebrand/</code> sits in this <em>public</em> GitHub repo (not served by the site, but readable on GitHub). <strong>Joel decided 2026-10-30: leave it until release</strong>; after release it no longer matters. If release slips by weeks, move it to a private store the route reads at runtime. Details: <code>rebrand-2026/REVIEW-NOTES.md</code> (outside both repos).</p>
+    <p><strong>SMESA 2026 rebrand: RELEASED 2026-12-17</strong> (legacy retired, see the change log). Release follow-ups: Guide DONE 17 Dec; team message drafted in RELEASE.md for Joel to send. Old note follows. <strong>Release when ready</strong> (checklist, undo and a team message: <code>rebrand-2026/RELEASE.md</code>, outside both repos). One change: <code>REBRAND_2026_OPEN</code> (flag in <code>api/_guard.js</code> or <code>=1</code> in Vercel env) opens it to every signed-in user; <code>REBRAND_2026_EMAILS</code> widens it to named people. <code>api/_rebrand/</code> sits in this <em>public</em> GitHub repo (not served by the site, but readable on GitHub). <strong>Joel decided 2026-10-30: leave it until release</strong>; after release it no longer matters. If release slips by weeks, move it to a private store the route reads at runtime. Details: <code>rebrand-2026/REVIEW-NOTES.md</code> (outside both repos).</p>
     <p>Hard spend caps / budget alerts on Gemini, Groq and Vercel — the plan is uncapped, so this is the only backstop against a runaway loop or a leaked session.</p>
   </div>
   <div class="card">
@@ -203,6 +203,10 @@ diff volt-desktop/app/&lt;asset&gt;.js tshephos-lab/&lt;asset&gt;.js     # expec
   </div>
 
   <h2>Change log</h2>
+  <div class="log-entry">
+    <span class="log-date">2026-12-17</span>
+    <b>Guide catches up with the release.</b> A Volt-only card under Studio says every SME design is now the 2026 one and the older looks rest, with the owner switch in Admin. Admin lists Legacy designs. Video's Look step explains Natural, Stage colour fix and when to add Fix footage. The team message in <code>rebrand-2026/RELEASE.md</code> (outside both repos) was rewritten to match; Joel sends it. That closes both release follow-ups.
+  </div>
   <div class="log-entry">
     <span class="log-date">2026-12-17</span>
     <b>Video: Stage colour fix (<code>app/stage-grade.js</code>), colour grade v3 in the editor.</b> Joel approved the v3 grade strategy (<code>review/grade-tests-2026-12-17/v3-strategy.html</code>, outside both repos) and asked for it end to end. It is a toggle under Look, next to Fix footage, with Strength, Hold to compare and 🎯 Match a frame. It is for speakers under stage light whose skin goes patchy grey, lilac or orange (the Funding Summit problem).

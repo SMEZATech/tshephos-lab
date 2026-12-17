@@ -221,6 +221,17 @@
     </ol>
     <div class="call info"><span class="k">🔗</span><div><b>Why it matters:</b> whatever brand is active in Studio is the brand the <b>Video</b> tool uses for intro/outro colours, the logo and the wordmark — so everything stays on-brand without re-typing.</div></div>
   </div>
+  <!-- SMESA 2026 rebrand (released 17 Dec 2026): Volt only, shown by the script at the bottom. Plain words only:
+       smoke.cjs blocks the gated template names from public files. -->
+  <div class="card" id="guide-r26" style="display:none;">
+    <h3>🆕 The 2026 SME South Africa designs</h3>
+    <ol class="steps">
+      <li>Since 18 December 2026 every SME South Africa design in Volt is the 2026 one: the new Brand Kit (<b>SME South Africa 2026</b>), the 2026 Studio families, the 2026 email templates and the 2026 video packages (<b>SME SA 2026</b> and <b>Funding Summit 2026</b>).</li>
+      <li>The older SME designs are resting, so they no longer appear in the pickers. Anything you already made or exported is unchanged, and a session left on an old design opens on a 2026 one.</li>
+      <li>Client brands (other Brand Kits) keep all their designs. Only SME South Africa's own older looks rest.</li>
+      <li>Something looks off? Tell Joel. The owner can bring the older designs back for everyone from <a href="#admin">Admin</a> → <b>Legacy designs</b>.</li>
+    </ol>
+  </div>
   <!-- Christmas 2026: shown only while the season is on (volt-auth.js voltFestiveOn); Volt only. -->
   <div class="card" id="guide-xmas" style="display:none;">
     <h3>🎄 Christmas trim (until 6 January)</h3>
@@ -362,7 +373,12 @@
       <li><b>Upload</b> your webinar clip (step 1 on the left).</li>
       <li><b>Trim</b> to the moment with the Start / End sliders (step 2).</li>
       <li><b>Format &amp; framing</b> (step 3): pick <span class="chip">📱 9:16</span>, <span class="chip">1:1</span> or <span class="chip">16:9</span>. Use <b>Crop</b> + a focus side to keep an off-centre speaker, or <b>Blur fill</b> to show the whole frame.</li>
-      <li><b>Look</b> (step 4): SME / Clean / Bold colour grade.</li>
+      <li><b>Look</b> (step 5): SME / Clean / Bold / Natural. <b>Natural</b> leaves the footage's colour alone, which is what you want when you use either fix below.
+        <ul>
+          <li><b>Stage colour fix</b>: for speakers under stage light whose skin goes patchy grey, lilac or orange. It takes the blue stage cast off and evens out skin colour, keeping every real pixel. Use it with <b>Natural</b> and leave Fix footage off. <b>Strength</b> softens it, <b>👁 Hold to compare</b> shows the original, and <b>🎯 Match a frame</b> takes the brightness and skin tone of a still you like (useful for other venues). After an export a <b>Colour check</b> line says whether the skin came out even and natural. It adds about 1.5 minutes to a typical 80-second short.</li>
+          <li><b>Fix footage</b>: for a bright projector screen behind a dark or washed-out speaker. Four sliders (screen, faces, colour cast, haze). Turn it on with Stage colour fix only if the screen is still blown out, and then lower <b>Remove colour cast</b>.</li>
+        </ul>
+      </li>
       <li><b>Music</b> (step 5, optional): add a track; the speaker's voice always stays on top.</li>
       <li><b>Branding</b> (step 6): pick the <b>Brand kit</b> (pulls colours, logo &amp; name from Studio), then toggle <b>Intro card</b>, <b>Outro card</b>, <b>Hook overlay</b> (first 2.5s), <b>Progress bar</b> and <b>Speaker name</b>. Upload a logo if you want to override the brand one.</li>
       <li><b>Auto-captions</b> (step 7): click <span class="chip lime">✨ Generate captions</span>. It plays the clip once to read the audio, then writes karaoke captions. Then style them — <b>Highlight colour</b> (incl. the custom picker), <b>Position</b>, <b>Size</b>, <b>Background</b>, <b>ALL CAPS</b>.</li>
@@ -421,6 +437,7 @@
       <li><b>Modules</b> — hide a whole tool from the nav/rail. Anyone with it already open keeps working; it just stops being offered to others.</li>
       <li><b>Studio designs</b> — retire an overused look from Studio's picker. Retiring never touches graphics already exported.</li>
       <li><b>Premium content types</b> — turn a <a href="#premium">Studio family</a> on/off org-wide.</li>
+      <li id="guide-r26-admin" style="display:none;"><b>🗄️ Legacy designs</b> — the older SME South Africa designs are retired. One switch brings them back for everyone (or retires them again). Client brands are never affected.</li>
       <li id="guide-xmas-admin" style="display:none;"><b>🎄 Christmas</b> — switch the Christmas trim and the Festive look off early for everyone. They end by themselves after 6 January either way.</li>
       <li><b>Instagram &amp; Facebook / TikTok</b> — the one-time social connections used by <a href="#schedule">Schedule</a>.</li>
       <li><b>🔌 AI Tools (MCP)</b> — generate the key that connects an outside AI tool to <span data-brand-name></span>. Full walkthrough in the next section.</li>
@@ -560,6 +577,7 @@
     // Sections for modules this brand does not ship. Hiding the tile but leaving a full how-to
     // for it in the guide is worse than not shipping it at all — it documents a dead end.
     // Christmas 2026: only while the season is on, and only on Volt (voltFestiveOn is false on Vantly)
+    if (name === 'Volt') ['guide-r26', 'guide-r26-admin'].forEach(function (id) { var e = document.getElementById(id); if (e) e.style.display = ''; });
     if (window.voltFestiveOn && window.voltFestiveOn()) ['guide-xmas', 'guide-xmas-admin'].forEach(function (id) { var e = document.getElementById(id); if (e) e.style.display = ''; });
     var hidden = window.voltBrandHiddenModules || [];
     hidden.forEach(function (m) {
